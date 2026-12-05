@@ -201,16 +201,27 @@ Destroy never deletes a domain at the registry: it removes it from state with a 
 expiry date. A subscription domain gets auto-renew switched off; a credit or post-pay domain keeps
 renewing from credit until it is cancelled in the portal.
 
-### 5.6 Shared hosting
+### 5.6 Shared hosting (as built in provider PR #8)
+
+Ordered with `POST /hosting/order` (`domainMode: "existing"`, `payWith` credit or postpaid,
+`productSlug`, `Idempotency-Key`); everything inside the account under
+`/v1/orgs/{orgId}/services/{id}/hosting/…`. Registering the domain is `faastic_domain`'s job; the
+provider never uses the register/transfer modes of the hosting order.
 
 | Resource | | Notes |
 |---|---|---|
-| `faastic_hosting` | **$** | `/hosting/order`; `product`, `domain`. |
-| `faastic_hosting_website` | · | `/hosting/web`; `domain`, `aliases`, `php_version`, `template`, `ssl = "letsencrypt"`, `http_auth`. |
-| `faastic_hosting_mail_domain` | · | `/hosting/mail`; DKIM etc. computed as `dns_records` to feed `faastic_dns_record`. |
-| `faastic_hosting_mailbox` | · | `/mail/{domain}/accounts`; `quota_mb`, sensitive `password`, `forwards`, `autoreply`. |
-| `faastic_hosting_database` | · | `/hosting/databases`; sensitive `password`. |
-| `faastic_hosting_cron_job` | · | `/hosting/cron`. |
+| `faastic_hosting` | **$** | `product`, `domain` (replace), billing per §4; computed `username` (also the database prefix). `zone` is always null. The order creates the main domain's website and mail domain: import those. |
+| `faastic_hosting_website` | · | `domain` (replace), `aliases` (set; `www.<domain>` is the server's and not listed), `php_version`, `proxy_template`, `lets_encrypt`, `force_ssl`, `hsts`; computed `ip_address`, `document_root`. Import `<hosting_uuid>/<domain>`. |
+| `faastic_hosting_mail_domain` | · | `domain` (replace), `antispam`, `antivirus`, `dkim`, `reject_spam`, `catchall`, `rate_limit`; computed `dns_records` (name, type, value) to feed `faastic_dns_record`. |
+| `faastic_hosting_mailbox` | · | `domain`, `account` (replace), sensitive `password` (write-only in the API: kept in state, drift not detected), `quota_mb`, `forwards` (set), `forward_only`, `autoreply`; computed `address`. Import `<hosting_uuid>/<domain>/<account>`. |
+| `faastic_hosting_database` | · | `name`, `type` (`mysql`/`pgsql`, replace), `user`, sensitive `password`; computed `full_name`, `full_user` (prefixed), `host`. Import `<hosting_uuid>/<full_name>`. |
+| `faastic_hosting_cron_job` | · | `minute` … `weekday` (default `*`), `command`, `suspended`. The API answers a create with every job, so the provider picks the new one (creates in one account are serialised). Import `<hosting_uuid>/<job_number>`. |
+
+Role notes from the API: creating objects needs `member`; passwords, forwards, catch-all, cron jobs
+and every delete need `billing` (owner/admin/billing).
+
+Out of scope (actions or file content): backups and restores, file manager, app installs, own
+certificates (key material), FTP and http-auth users, SSH keys, panel login, mail aliases.
 
 ### 5.7 Managed Kubernetes (platform PR #110)
 

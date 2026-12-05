@@ -54,6 +54,12 @@ output "ids" {
 | `faastic_load_balancer` | `<service_uuid>` |
 | `faastic_kubernetes_cluster` | `<service_uuid>` |
 | `faastic_kubernetes_registry_token` | `<cluster_uuid>/<token_uuid>` |
+| `faastic_hosting` | `<service_uuid>` |
+| `faastic_hosting_website` | `<hosting_uuid>/<domain>` |
+| `faastic_hosting_mail_domain` | `<hosting_uuid>/<domain>` |
+| `faastic_hosting_mailbox` | `<hosting_uuid>/<domain>/<account>` |
+| `faastic_hosting_database` | `<hosting_uuid>/<full_name>` |
+| `faastic_hosting_cron_job` | `<hosting_uuid>/<job_number>` |
 
 ```terraform
 import {

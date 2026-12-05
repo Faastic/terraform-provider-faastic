@@ -40,6 +40,8 @@ managed, but Terraform never destroys them: cancel them in the portal.
 | [`faastic_kubernetes_cluster`](resources/kubernetes_cluster.md) | A managed Kubernetes cluster: created on credit or post-pay, or imported; upgrades, scaling and settings in place. |
 | [`faastic_kubernetes_registry_token`](resources/kubernetes_registry_token.md) | A pull login for a cluster's private registry. |
 | [`faastic_kubernetes_kubeconfig`](ephemeral-resources/kubernetes_kubeconfig.md) (ephemeral) | A short-lived kubeconfig for the `kubernetes` and `helm` providers, never stored in the state (Terraform 1.10+). |
+| [`faastic_hosting`](resources/hosting.md) | A shared hosting account for a domain you own: created on credit or post-pay, or imported. |
+| [`faastic_hosting_website`](resources/hosting_website.md), [`…_mail_domain`](resources/hosting_mail_domain.md), [`…_mailbox`](resources/hosting_mailbox.md), [`…_database`](resources/hosting_database.md), [`…_cron_job`](resources/hosting_cron_job.md) | What lives in a hosting account. |
 | `faastic_projects`, `faastic_project` (data) | Projects, by id, name or the default one. |
 | `faastic_services`, `faastic_service` (data) | Services of every type, filtered by type, project or labels. |
 | `faastic_zones`, `faastic_zone` (data) | Locations that can be ordered in. |
@@ -89,6 +91,7 @@ needs no area.
 | `faastic_server`, `faastic_server_credentials` (data) | `servers`; creating also needs `billing` |
 | `faastic_domain` | `domains`; creating also needs `billing` |
 | `faastic_kubernetes_*` | `kubernetes`; creating a cluster or adding paid nodes also needs `billing` |
+| `faastic_hosting*` | `hosting`; creating an account also needs `billing` |
 
 A token limited to projects or services sees only those; a read-only token can plan but not apply.
 
@@ -140,4 +143,6 @@ provider "faastic" {
 | Destroying a `credit` or `postpaid` service needs the platform's immediate termination (`DELETE /services/{id}`, platform PR #131). | — |
 | A cluster's registry tokens created through Terraform are `pull` tokens; push tokens are created in the portal. | — |
 | Destroying a cluster also deletes its volumes, volume snapshots, dedicated load balancers and its own private network. | Back up with `app_backups` first. |
-| No hosting yet. Backups, restores in place and restarts of databases and clusters are actions, not settings. | Use the portal, the API or MCP. |
+| A hosting account's main website and mail domain are created by the order. | Import them. |
+| Hosting mailbox and database passwords are write-only in the API: a password changed in the portal is not detected. | Change passwords through Terraform. |
+| Backups, restores in place and restarts of databases, clusters and hosting accounts are actions, not settings; so are hosting files and app installs. | Use the portal, the API or MCP. |
