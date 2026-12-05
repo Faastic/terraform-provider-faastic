@@ -23,9 +23,19 @@ const transientPollBudget = 2 * time.Minute
 // transport error (no HTTP status), a 5xx or a 429. Any other 4xx will not
 // change by waiting.
 func isTransientPollError(err error) bool {
+	var perm *PermanentError
+	if errors.As(err, &perm) {
+		return false
+	}
 	s := StatusOf(err)
 	return s == 0 || s >= 500 || s == http.StatusTooManyRequests
 }
+
+// PermanentError ends a Poll at once: the state polled for will not come
+// (provisioning failed, say).
+type PermanentError struct{ Msg string }
+
+func (e *PermanentError) Error() string { return e.Msg }
 
 // PollOptions tunes Poll.
 type PollOptions struct {

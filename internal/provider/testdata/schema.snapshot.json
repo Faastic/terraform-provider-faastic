@@ -483,6 +483,27 @@
         }
       }
     },
+    "faastic_server_credentials": {
+      "attributes": {
+        "note": {
+          "computed": true,
+          "type": "string"
+        },
+        "password": {
+          "computed": true,
+          "sensitive": true,
+          "type": "string"
+        },
+        "server_id": {
+          "required": true,
+          "type": "string"
+        },
+        "username": {
+          "computed": true,
+          "type": "string"
+        }
+      }
+    },
     "faastic_service": {
       "attributes": {
         "delete_protection": {
@@ -761,6 +782,94 @@
       },
       "import_id_forms": [
         "<zone_uuid>"
+      ]
+    },
+    "faastic_domain": {
+      "attributes": {
+        "accept_terms": {
+          "optional": true,
+          "type": "bool"
+        },
+        "admin_contact_id": {
+          "optional": true,
+          "type": "string"
+        },
+        "auth_code": {
+          "optional": true,
+          "sensitive": true,
+          "type": "string"
+        },
+        "auto_renew": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "billing": {
+          "required": true,
+          "type": "string"
+        },
+        "billing_contact_id": {
+          "optional": true,
+          "type": "string"
+        },
+        "cancel_at_period_end": {
+          "computed": true,
+          "type": "bool"
+        },
+        "expires_at": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "nameservers": {
+          "computed": true,
+          "optional": true,
+          "type": "list(string)"
+        },
+        "paid_through": {
+          "computed": true,
+          "type": "string"
+        },
+        "project_id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "registrant_contact_id": {
+          "optional": true,
+          "type": "string"
+        },
+        "status": {
+          "computed": true,
+          "type": "string"
+        },
+        "tech_contact_id": {
+          "optional": true,
+          "type": "string"
+        },
+        "transfer_lock": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "use_faastic_dns": {
+          "optional": true,
+          "type": "bool"
+        },
+        "years": {
+          "optional": true,
+          "type": "int64"
+        }
+      },
+      "import_id_forms": [
+        "<service_uuid>"
       ]
     },
     "faastic_domain_contact": {
@@ -1136,6 +1245,107 @@
       },
       "import_id_forms": [
         "<project_uuid>"
+      ]
+    },
+    "faastic_server": {
+      "attributes": {
+        "accept_terms": {
+          "optional": true,
+          "type": "bool"
+        },
+        "billing": {
+          "required": true,
+          "type": "string"
+        },
+        "cancel_at_period_end": {
+          "computed": true,
+          "type": "bool"
+        },
+        "delete_protection": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "image": {
+          "required": true,
+          "type": "string"
+        },
+        "ipv4_address": {
+          "computed": true,
+          "type": "string"
+        },
+        "ipv6": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "ipv6_address": {
+          "computed": true,
+          "type": "string"
+        },
+        "labels": {
+          "computed": true,
+          "optional": true,
+          "type": "map(string)"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "paid_through": {
+          "computed": true,
+          "type": "string"
+        },
+        "power_state": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "product": {
+          "required": true,
+          "type": "string"
+        },
+        "product_id": {
+          "computed": true,
+          "type": "string"
+        },
+        "project_id": {
+          "required": true,
+          "type": "string"
+        },
+        "rebuild_protection": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "reverse_dns": {
+          "optional": true,
+          "type": "string"
+        },
+        "reverse_dns_current": {
+          "computed": true,
+          "type": "string"
+        },
+        "ssh_keys": {
+          "computed": true,
+          "optional": true,
+          "type": "list(string)"
+        },
+        "status": {
+          "computed": true,
+          "type": "string"
+        },
+        "zone": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<service_uuid>"
       ]
     }
   }

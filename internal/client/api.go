@@ -146,7 +146,10 @@ type Availability struct {
 
 // Product is a product for sale.
 type Product struct {
-	ID           string       `json:"id"`
+	ID string `json:"id"`
+	// Slug is stable across renames (platform PLAN P6); "" until the
+	// platform sends it.
+	Slug         string       `json:"slug"`
 	Type         string       `json:"type"`
 	Name         string       `json:"name"`
 	Description  string       `json:"description"`
