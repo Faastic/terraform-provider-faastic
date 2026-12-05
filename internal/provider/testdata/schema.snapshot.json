@@ -1458,6 +1458,327 @@
         "<firewall_uuid>/<service_uuid>"
       ]
     },
+    "faastic_hosting": {
+      "attributes": {
+        "accept_terms": {
+          "optional": true,
+          "type": "bool"
+        },
+        "billing": {
+          "required": true,
+          "type": "string"
+        },
+        "cancel_at_period_end": {
+          "computed": true,
+          "type": "bool"
+        },
+        "delete_protection": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "domain": {
+          "required": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "labels": {
+          "computed": true,
+          "optional": true,
+          "type": "map(string)"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "paid_through": {
+          "computed": true,
+          "type": "string"
+        },
+        "product": {
+          "required": true,
+          "type": "string"
+        },
+        "product_id": {
+          "computed": true,
+          "type": "string"
+        },
+        "project_id": {
+          "required": true,
+          "type": "string"
+        },
+        "status": {
+          "computed": true,
+          "type": "string"
+        },
+        "username": {
+          "computed": true,
+          "type": "string"
+        },
+        "zone": {
+          "computed": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<service_uuid>"
+      ]
+    },
+    "faastic_hosting_cron_job": {
+      "attributes": {
+        "command": {
+          "required": true,
+          "type": "string"
+        },
+        "day": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "hosting_id": {
+          "required": true,
+          "type": "string"
+        },
+        "hour": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "minute": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "month": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "suspended": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "weekday": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<hosting_uuid>/<job_number>"
+      ]
+    },
+    "faastic_hosting_database": {
+      "attributes": {
+        "full_name": {
+          "computed": true,
+          "type": "string"
+        },
+        "full_user": {
+          "computed": true,
+          "type": "string"
+        },
+        "host": {
+          "computed": true,
+          "type": "string"
+        },
+        "hosting_id": {
+          "required": true,
+          "type": "string"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "password": {
+          "required": true,
+          "sensitive": true,
+          "type": "string"
+        },
+        "type": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "user": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<hosting_uuid>/<full_name>"
+      ]
+    },
+    "faastic_hosting_mail_domain": {
+      "attributes": {
+        "antispam": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "antivirus": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "catchall": {
+          "optional": true,
+          "type": "string"
+        },
+        "dkim": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "dns_records": {
+          "attributes": {
+            "name": {
+              "computed": true,
+              "type": "string"
+            },
+            "type": {
+              "computed": true,
+              "type": "string"
+            },
+            "value": {
+              "computed": true,
+              "type": "string"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        },
+        "domain": {
+          "required": true,
+          "type": "string"
+        },
+        "hosting_id": {
+          "required": true,
+          "type": "string"
+        },
+        "rate_limit": {
+          "computed": true,
+          "optional": true,
+          "type": "int64"
+        },
+        "reject_spam": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        }
+      },
+      "import_id_forms": [
+        "<hosting_uuid>/<domain>"
+      ]
+    },
+    "faastic_hosting_mailbox": {
+      "attributes": {
+        "account": {
+          "required": true,
+          "type": "string"
+        },
+        "address": {
+          "computed": true,
+          "type": "string"
+        },
+        "autoreply": {
+          "optional": true,
+          "type": "string"
+        },
+        "domain": {
+          "required": true,
+          "type": "string"
+        },
+        "forward_only": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "forwards": {
+          "computed": true,
+          "optional": true,
+          "type": "set(string)"
+        },
+        "hosting_id": {
+          "required": true,
+          "type": "string"
+        },
+        "password": {
+          "required": true,
+          "sensitive": true,
+          "type": "string"
+        },
+        "quota_mb": {
+          "optional": true,
+          "type": "int64"
+        }
+      },
+      "import_id_forms": [
+        "<hosting_uuid>/<domain>/<account>"
+      ]
+    },
+    "faastic_hosting_website": {
+      "attributes": {
+        "aliases": {
+          "computed": true,
+          "optional": true,
+          "type": "set(string)"
+        },
+        "document_root": {
+          "computed": true,
+          "type": "string"
+        },
+        "domain": {
+          "required": true,
+          "type": "string"
+        },
+        "force_ssl": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "hosting_id": {
+          "required": true,
+          "type": "string"
+        },
+        "hsts": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "ip_address": {
+          "computed": true,
+          "type": "string"
+        },
+        "lets_encrypt": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "php_version": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "proxy_template": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<hosting_uuid>/<domain>"
+      ]
+    },
     "faastic_kubernetes_cluster": {
       "attributes": {
         "accept_terms": {

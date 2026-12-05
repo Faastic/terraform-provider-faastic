@@ -28,6 +28,7 @@ Credit steps refer to `docs/billing/prepaid-credit.md` (platform PR #127 is step
 | P18 | **Load balancer on a private network**: `/orders` takes `networkId` for databases and S3 only. | `faastic_load_balancer.network_id` | New, small |
 | P19 | **Data instance read for every role and state**: the provider reads `GET …/data` after `GET /services/{id}`; a terminated instance answers `400 "has been deleted"` instead of `404`, which the provider has to match on its message. A `404` (or a `state`) would be cleaner. | Robust refresh of users and databases | New, small |
 | P17 | **Rename a service** (`label` / host name) by the customer. | `faastic_server.name` and other `name`s in place | New, small |
+| P20 | **Hosting passwords are write-only**: mailboxes and databases never return a password or a hash, so a password changed in the portal is invisible to Terraform. A `passwordChangedAt` (or a hash) on the mailbox and database reads would let the provider show drift. | Drift on `faastic_hosting_mailbox` / `faastic_hosting_database` passwords | New, small |
 
 PR #110 (managed Kubernetes) must be merged before phase 4. Its API conventions already fit:
 `/services/{id}/kubernetes`, token area `kubernetes`, token-minted kubeconfigs ≤ 24 h, no re-auth for
@@ -85,8 +86,10 @@ Each phase ends with a tagged release, docs and acceptance tests green.
   configuration.
 - Open: renaming a cluster (P17); hourly billing of extra nodes and volumes on credit (P3).
 
-### Phase 5: shared hosting → `v0.5.0`
-- `faastic_hosting` and its websites, mail domains, mailboxes, databases, cron jobs.
+### Phase 5: shared hosting → `v0.5.0` (built, provider PR #8)
+- `faastic_hosting` (ordered on credit or post-pay via `/hosting/order` for an existing domain) and
+  its websites, mail domains, mailboxes, databases, cron jobs.
+- Open: P20 (a password check endpoint or hash for mailboxes and databases, so drift is visible).
 
 ### `v1.0.0`
 - After phases 1-4 have run in production for a while without schema changes. Breaking changes after
