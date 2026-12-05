@@ -45,6 +45,8 @@ output "ids" {
 | `faastic_load_balancer_service` | `<load_balancer_uuid>/<listener_uuid>` |
 | `faastic_load_balancer_target` | `<load_balancer_uuid>/<target_uuid>` |
 | `faastic_load_balancer_certificate` | `<certificate_uuid>` |
+| `faastic_server` | `<service_uuid>` |
+| `faastic_domain` | `<service_uuid>` |
 
 ```terraform
 import {
@@ -60,6 +62,18 @@ import {
 import {
   to = faastic_firewall_attachment.web1
   id = "<firewall_uuid>/<service_uuid>"
+}
+```
+
+Servers and domains on a subscription are imported with `billing = "subscription"`. Terraform then manages their
+settings but refuses to destroy or replace them. To stop managing one without cancelling it:
+
+```terraform
+removed {
+  from = faastic_server.web
+  lifecycle {
+    destroy = false
+  }
 }
 ```
 

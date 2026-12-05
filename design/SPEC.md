@@ -123,14 +123,14 @@ Legend: **$** billable (credit create, subscription import), **·** free.
 | Attribute | | Notes |
 |---|---|---|
 | `project_id` | required, replace | |
-| `product` | required | Slug. Change = resize (`/services/{id}/resize`, credit) or plan change (`/subscriptions/{id}/change-plan`, subscription). Downsizing disk is refused by the API. |
+| `product` | required | Slug, id or exact name. A change to another plan is refused at plan time: `change-plan` refuses credit services and needs a checkout for subscription upgrades (P13); `/resize` only resizes within the plan. |
 | `zone` | required, replace | Slug. |
-| `image` | required | OS image slug. Change = reinstall, only with `allow_reinstall = true` (destroys data). |
-| `name` | required | Label and host name. |
+| `image` | required | OS image slug. Change replaces the server (`/reinstall` keeps the same image). Recorded, not compared, after an import. |
+| `name` | required | Label and host name. Rename refused at plan time until P7. |
 | `ssh_keys` | list of strings | Public keys; `PUT /services/{id}/ssh-keys`. |
 | `power_state` | `running` / `stopped`, default `running` | `/services/{id}/power`. Stopped is billed at 20% of the hourly price. |
 | `ipv6` | bool | `/services/{id}/ipv6`. |
-| `reverse_dns` | map(ip → name) | `/services/{id}/rdns`. |
+| `reverse_dns` | string | PTR of the IPv4. `/services/{id}/rdns` opens a support ticket, so it converges later; computed `reverse_dns_current` (P14). |
 | `labels` | map(string) | `PUT /services/{id}/labels`. |
 | `rebuild_protection`, `delete_protection` | bool | `PATCH /services/{id}/protection`. |
 | `billing`, `period` | | §4. |
@@ -181,15 +181,17 @@ listeners yet: platform gap P12.)
 | Attribute | Notes |
 |---|---|
 | `name` | required, replace |
-| `registrant_contact_id`, `admin_contact_id`, `tech_contact_id` | `PUT /domains/{id}/contacts` |
+| `registrant_contact_id` | create only: an owner change needs the portal (organization owner re-authenticates; API tokens are refused). |
+| `admin_contact_id`, `tech_contact_id`, `billing_contact_id` | `PUT /domains/{id}/contacts` with a saved contact. Not read back (the API returns contact details, not the saved id). |
 | `nameservers` | list; `PUT /domains/{id}/nameservers`. Mutually exclusive with `use_faastic_dns = true` (`/setup-dns`). |
-| `transfer_lock`, `auto_renew` | `PUT /domains/{id}/lock`, `/autorenew` |
+| `transfer_lock`, `auto_renew` | `PUT /domains/{id}/lock`, `/autorenew`. `auto_renew` only for subscription domains (P15). |
 | `years` | create only, default 1 |
 | `auth_code` | create only, sensitive: transfer instead of register |
 | computed | `expires_at`, `status`, `renewal_price` |
 
-Destroy never deletes a domain at the registry: it turns auto-renew off and removes it from state,
-with a warning stating the expiry date. A domain on credit renews from credit if `auto_renew` is on.
+Destroy never deletes a domain at the registry: it removes it from state with a warning stating the
+expiry date. A subscription domain gets auto-renew switched off; a credit or post-pay domain keeps
+renewing from credit until it is cancelled in the portal.
 
 ### 5.6 Shared hosting
 

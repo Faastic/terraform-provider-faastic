@@ -57,6 +57,10 @@ type Server struct {
 	Requests map[string]int
 	// Fail makes the next request matching "METHOD /v1/..." fail with the status.
 	Fail map[string]int
+	// LoseResponse runs the next request matching "METHOD /v1/..." and then
+	// answers 504, as a proxy timing out after the API did the work.
+	LoseResponse map[string]bool
+	billing      billingState
 }
 
 // New starts a mock API.
@@ -71,15 +75,17 @@ func New() *Server {
 			svc(DomainServiceID, "domain", DomainName, nil),
 			svc(LoadBalancerID, "load_balancer", "lb-1", nil),
 		},
-		zones:    map[string]map[string]any{},
-		records:  map[string][]map[string]any{},
-		networks: map[string]map[string]any{},
-		fws:      map[string]map[string]any{},
-		contacts: map[string]map[string]any{},
-		lbs:      map[string]*lbState{LoadBalancerID: {algorithm: "round_robin", ipv4: "203.0.113.10"}},
-		certs:    map[string]map[string]any{},
-		Requests: map[string]int{},
-		Fail:     map[string]int{},
+		zones:        map[string]map[string]any{},
+		records:      map[string][]map[string]any{},
+		networks:     map[string]map[string]any{},
+		fws:          map[string]map[string]any{},
+		contacts:     map[string]map[string]any{},
+		lbs:          map[string]*lbState{LoadBalancerID: {algorithm: "round_robin", ipv4: "203.0.113.10"}},
+		certs:        map[string]map[string]any{},
+		billing:      newBillingState(),
+		LoseResponse: map[string]bool{},
+		Requests:     map[string]int{},
+		Fail:         map[string]int{},
 	}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	return s
@@ -109,14 +115,15 @@ func newID() string {
 }
 
 type apiErr struct {
-	status int
-	code   string
-	msg    string
+	status  int
+	code    string
+	msg     string
+	details map[string]any
 }
 
-func errNotFound(msg string) *apiErr { return &apiErr{404, "not_found", msg} }
-func errInvalid(msg string) *apiErr  { return &apiErr{400, "validation_error", msg} }
-func errConflict(msg string) *apiErr { return &apiErr{409, "conflict", msg} }
+func errNotFound(msg string) *apiErr { return &apiErr{status: 404, code: "not_found", msg: msg} }
+func errInvalid(msg string) *apiErr  { return &apiErr{status: 400, code: "validation_error", msg: msg} }
+func errConflict(msg string) *apiErr { return &apiErr{status: 409, code: "conflict", msg: msg} }
 func write(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -143,9 +150,35 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if body == nil {
 		body = map[string]any{}
 	}
+	idemKey := r.Header.Get("Idempotency-Key")
+	ordering := r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/orders") || strings.HasSuffix(r.URL.Path, "/domains/order"))
+	if ordering && idemKey != "" {
+		if prev, ok := s.billing.idem[idemKey]; ok {
+			if prev.hash != hashBody(r.URL.Path, body) {
+				write(w, 422, map[string]any{"error": map[string]any{"code": "idempotency_key_reused", "message": "This Idempotency-Key was already used for a different request"}})
+				return
+			}
+			s.Requests["replayed"]++
+			w.Header().Set("Idempotent-Replayed", "true")
+			write(w, prev.status, prev.body)
+			return
+		}
+	}
 	status, out, e := s.route(r.Method, strings.TrimPrefix(r.URL.Path, "/v1"), body)
+	if ordering && idemKey != "" && e == nil {
+		s.billing.idem[idemKey] = idemEntry{hash: hashBody(r.URL.Path, body), status: status, body: out}
+	}
+	if s.LoseResponse[key] {
+		delete(s.LoseResponse, key)
+		write(w, 504, map[string]any{"error": map[string]any{"code": "gateway_timeout", "message": "Gateway Timeout"}})
+		return
+	}
 	if e != nil {
-		write(w, e.status, map[string]any{"error": map[string]any{"code": e.code, "message": e.msg}})
+		errBody := map[string]any{"code": e.code, "message": e.msg}
+		if e.details != nil {
+			errBody["details"] = e.details
+		}
+		write(w, e.status, map[string]any{"error": errBody})
 		return
 	}
 	write(w, status, out)
@@ -211,7 +244,13 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 
 	// services
 	case "GET services":
-		return 200, s.services, nil
+		live := []map[string]any{}
+		for _, sv := range s.services {
+			if sv["status"] != "terminated" {
+				live = append(live, sv)
+			}
+		}
+		return 200, live, nil
 	case "GET services/:id":
 		for _, sv := range s.services {
 			if sv["id"] == seg[1] {
@@ -427,6 +466,9 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 		delete(s.contacts, seg[1])
 		return 200, map[string]any{"ok": true}, nil
 	}
+	if st, out, e, ok := s.routeBilling(tmpl, seg, body); ok {
+		return st, out, e
+	}
 	if st, out, e, ok := s.routeLB(tmpl, seg, body); ok {
 		return st, out, e
 	}
@@ -558,7 +600,7 @@ func catalog() map[string]any {
 	return map[string]any{
 		"categories": []any{},
 		"products": []any{
-			map[string]any{"id": ProductID, "type": "vps", "name": "VPS S2", "description": "2 vCPU, 4 GB",
+			map[string]any{"id": ProductID, "slug": "vps-s2", "type": "vps", "name": "VPS S2", "description": "2 vCPU, 4 GB",
 				"availability": map[string]any{"available": true, "remaining": nil, "unlimited": true},
 				"prices":       []any{map[string]any{"period": "monthly", "amountCents": 1500, "setupFeeCents": 0, "currency": "EUR"}}},
 			map[string]any{"id": "0b6c1a2e-0000-4000-8000-0000000000d2", "type": "domain", "name": ".be domain",

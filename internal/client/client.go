@@ -170,6 +170,10 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 type requestOpts struct {
 	noAuth  bool // public endpoint: no Authorization header
 	noRetry bool // exactly one attempt, whatever the outcome
+	// idemKey is the caller's Idempotency-Key for a route that honours it
+	// (the ordering routes, platform PR #128): the request is then retried
+	// like a GET, and a 409 idempotency_key_in_progress is waited out.
+	idemKey string
 }
 
 // Do sends one logical request with the retry policy and decodes a 2xx body
@@ -179,9 +183,15 @@ func (c *Client) Do(ctx context.Context, method, path string, query url.Values, 
 	return c.do(ctx, method, path, query, body, out, requestOpts{})
 }
 
-// idempotentMethod reports a method whose repetition is harmless. The API
-// has no Idempotency-Key support yet (platform PLAN P2), so a POST or PATCH
-// that may have reached the server is never repeated.
+// repeatable reports a request that may be sent again after it may have
+// reached the server: an idempotent method, or an order with its key.
+func repeatable(method string, opts requestOpts) bool {
+	return idempotentMethod(method) || opts.idemKey != ""
+}
+
+// idempotentMethod reports a method whose repetition is harmless. A POST or
+// PATCH that may have reached the server is repeated only with a caller key
+// on a route that honours it (the ordering routes, platform PR #128).
 func idempotentMethod(m string) bool {
 	return m == http.MethodGet || m == http.MethodHead || m == http.MethodPut || m == http.MethodDelete
 }
@@ -195,10 +205,10 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		}
 		payload = b
 	}
-	key := ""
-	if method == http.MethodPost {
+	key := opts.idemKey
+	if key == "" && method == http.MethodPost {
 		// One key per logical operation, reused unchanged across its retries.
-		// Sent ahead of server support (PLAN P2); the API ignores it today.
+		// The ordering routes honour it (PR #128); others ignore it.
 		key = c.newKey()
 	}
 	target := c.endpoint + path
@@ -216,7 +226,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 			terr := fmt.Errorf("cannot reach %s: %w", c.endpoint, err)
 			// A transport error may come after the server acted: repeat only
 			// idempotent requests.
-			if ctx.Err() != nil || opts.noRetry || attempt >= c.maxAttempts || !idempotentMethod(method) {
+			if ctx.Err() != nil || opts.noRetry || attempt >= c.maxAttempts || !repeatable(method, opts) {
 				return terr
 			}
 			if serr := c.sleep(ctx, c.backoff(attempt)); serr != nil {
@@ -229,7 +239,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		if rerr != nil {
 			c.log(ctx, method, path, resp.StatusCode, attempt, start, "")
 			terr := fmt.Errorf("cannot reach %s: read response: %w", c.endpoint, rerr)
-			if ctx.Err() != nil || opts.noRetry || attempt >= c.maxAttempts || !idempotentMethod(method) {
+			if ctx.Err() != nil || opts.noRetry || attempt >= c.maxAttempts || !repeatable(method, opts) {
 				return terr
 			}
 			if serr := c.sleep(ctx, c.backoff(attempt)); serr != nil {
@@ -270,7 +280,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 			}
 			continue
 		case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-			if !idempotentMethod(method) {
+			if !repeatable(method, opts) {
 				return apiErr
 			}
 			d := apiErr.RetryAfter
@@ -278,6 +288,15 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 				d = c.backoff(attempt)
 			}
 			if err := c.sleep(ctx, d); err != nil {
+				return apiErr
+			}
+			continue
+		case http.StatusConflict:
+			// The first attempt of this order is still running on the server.
+			if opts.idemKey == "" || apiErr.Code != CodeIdempotencyInProgress {
+				return apiErr
+			}
+			if err := c.sleep(ctx, c.backoff(attempt)); err != nil {
 				return apiErr
 			}
 			continue

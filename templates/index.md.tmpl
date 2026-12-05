@@ -9,10 +9,11 @@ description: |-
 
 {{ .Description | trimspace }}
 
-This release (0.1) manages the free building blocks of an organization: projects, DNS zones and records, private
-networks, firewalls, registry contacts, and the listeners, targets and certificates of existing load balancers
-(also those on a subscription), and reads services, the catalog, zones and OS images. Servers, domains and
-other billable services come in later releases: created only on prepaid credit, never ordered on a subscription.
+This release (0.2) manages the free building blocks of an organization (projects, DNS zones and records, private
+networks, firewalls, registry contacts, and the listeners, targets and certificates of existing load balancers),
+plus **servers and domains**. Billable services are created only on prepaid credit or, for vetted organizations,
+post-pay; never ordered on a subscription. Services you already have on a subscription can be imported and
+managed, but Terraform never destroys them: cancel them in the portal.
 
 ## Resources and data sources
 
@@ -29,6 +30,8 @@ other billable services come in later releases: created only on prepaid credit, 
 | [`faastic_load_balancer_service`](resources/load_balancer_service.md) | A listener on an existing load balancer. |
 | [`faastic_load_balancer_target`](resources/load_balancer_target.md) | A server or IP address behind a load balancer. |
 | [`faastic_load_balancer_certificate`](resources/load_balancer_certificate.md) | A TLS certificate for `https` listeners (Let's Encrypt or your own). |
+| [`faastic_server`](resources/server.md) | A cloud server: created on credit or post-pay, or imported. |
+| [`faastic_domain`](resources/domain.md) | A domain name: registered or transferred on credit or post-pay, or imported. |
 | `faastic_projects`, `faastic_project` (data) | Projects, by id, name or the default one. |
 | `faastic_services`, `faastic_service` (data) | Services of every type, filtered by type, project or labels. |
 | `faastic_zones`, `faastic_zone` (data) | Locations that can be ordered in. |
@@ -36,6 +39,7 @@ other billable services come in later releases: created only on prepaid credit, 
 | `faastic_products`, `faastic_product` (data) | The catalog with prices. |
 | `faastic_dns_zone`, `faastic_private_network`, `faastic_firewall` (data) | Existing objects by name. |
 | `faastic_load_balancer` (data) | A load balancer with its listeners, targets, health and sync state. |
+| `faastic_server_credentials` (data) | A server's initial login (sensitive, stored in the state). |
 
 Guide: [Import your existing services](guides/import-existing.md).
 
@@ -70,6 +74,8 @@ needs no area.
 | `faastic_firewall`, `faastic_firewall_attachment` | `firewalls` |
 | `faastic_domain_contact` | `domains` |
 | `faastic_load_balancer_service`, `…_target`, `…_certificate`, `faastic_load_balancer` (data) | `load_balancers` |
+| `faastic_server`, `faastic_server_credentials` (data) | `servers`; creating also needs `billing` |
+| `faastic_domain` | `domains`; creating also needs `billing` |
 
 A token limited to projects or services sees only those; a read-only token can plan but not apply.
 
@@ -81,7 +87,7 @@ A token limited to projects or services sees only those; a read-only token can p
 
 {{ .SchemaMarkdown | trimspace }}
 
-## Limits of v0.1
+## Limits of v0.2
 
 | What you hit | What to do |
 |---|---|
@@ -91,7 +97,10 @@ A token limited to projects or services sees only those; a read-only token can p
 | A network attachment's address is assigned by the platform. | Read `address`. |
 | A DNS record's priority cannot be removed in place; removing it replaces the record. | — |
 | A saved domain contact cannot be edited: every change replaces it. | — |
-| Products have no stable slug yet; `faastic_product` looks them up by id or exact name. | Prefer the id. |
+| Products get a stable slug from the platform (PLAN P6); until the catalog has them, `product` and `faastic_product` take the id or exact name. | Prefer the id. |
 | Certificates have no single-object read; every refresh reads the organization's list. | — |
 | Listeners created by Kubernetes on a cluster's load balancer are never managed by Terraform. | Change the Kubernetes Service. |
-| No servers, domains, databases or hosting yet, and load balancers themselves cannot be created yet. | Use the portal, the API or MCP. |
+| A server's plan (`product`) and name cannot change yet; billing cannot switch between credit and subscription. | Change them in the portal, then update the configuration. |
+| Reverse DNS is a request handled by Faastic support. | `reverse_dns_current` shows what is live. |
+| Destroying a `credit` or `postpaid` server needs the platform's immediate termination (`DELETE /services/{id}`). | — |
+| No databases, hosting or Kubernetes yet, and load balancers themselves cannot be created yet. | Use the portal, the API or MCP. |

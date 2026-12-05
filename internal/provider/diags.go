@@ -30,6 +30,8 @@ var resourceAreas = map[string]string{
 	"faastic_load_balancer_service":      "load_balancers",
 	"faastic_load_balancer_target":       "load_balancers",
 	"faastic_load_balancer_certificate":  "load_balancers",
+	"faastic_server":                     "servers (ordering also needs billing)",
+	"faastic_domain":                     "domains (ordering also needs billing)",
 }
 
 // addAPIError turns an error of the client into one diagnostic. op is a

@@ -21,6 +21,9 @@ Credit steps refer to `docs/billing/prepaid-credit.md` (platform PR #127 is step
 | P10 | **`GET /credit`**: balance, hourly burn rate, days left. | `faastic_organization` data source, plan warnings | Credit step 7 |
 | P11 | **OpenAPI completeness**: response schemas for every route the provider uses (several are `additionalProperties: true`), published at `/v1/openapi.json`. | Contract tests | Ongoing |
 | P12 | **Refuse customer edits of Kubernetes-managed listeners** (`lb_services.managed_by`, PR #110) in `PATCH`/`DELETE …/lb/services/{sid}`, so only Kubernetes changes them. | Defence in depth for Phase 1b | PR #110 follow-up |
+| P13 | **Plan change on credit**: `change-plan` refuses `billingMode = credit` ("not available yet"); on a subscription an upgrade needs a checkout. | `faastic_server.product` in place | Credit follow-up |
+| P14 | **Reverse DNS API**: `POST /services/{id}/rdns` opens a support ticket; a direct, idempotent PTR update would make `reverse_dns` converge. | `reverse_dns` | New, small |
+| P15 | **`PUT /domains/{id}/autorenew` on a credit domain** writes `billingMode = manual/auto` over `credit` (PR #128): it must refuse, or keep credit. The provider never calls it for credit domains. | Correct renewals of credit domains | Bug in PR #128 |
 
 PR #110 (managed Kubernetes) must be merged before phase 4. Its API conventions already fit:
 `/services/{id}/kubernetes`, token area `kubernetes`, token-minted kubeconfigs ≤ 24 h, no re-auth for
@@ -52,10 +55,13 @@ Each phase ends with a tagged release, docs and acceptance tests green.
 - Listeners created by Kubernetes (platform PR #110) are shown, never changed.
 
 ### Phase 2: servers and domains → `v0.2.0` (needs P1, P2, P3, P4, P6; P5 recommended)
-- `faastic_server`: import + day-2 for subscription; create/destroy on credit.
-- `faastic_domain`: import + day-2; register/transfer on credit (credit step 5).
-- `faastic_organization` (P10), `faastic_server_credentials`.
-- Guide: "Run on credit".
+- `faastic_server`: import + day-2 for every server (power, SSH keys, IPv6, labels, protection, reverse DNS
+  request); create on credit or post-pay (P1, P2), destroy = immediate termination (P4). Plan and name
+  changes are refused at plan time until P7 / P13.
+- `faastic_domain`: import + day-2 (nameservers, Faastic DNS, transfer lock, auto-renew for subscription
+  domains, admin/tech/billing contacts); register/transfer on credit or post-pay. Destroy never deletes.
+- `faastic_server_credentials` (data, sensitive).
+- Deferred: `faastic_organization` (needs P10), guide "Run on credit".
 
 ### Phase 3: data services and load balancers → `v0.3.0`
 - `faastic_database`, `faastic_database_user`, `faastic_database_db`, `faastic_s3_storage`.

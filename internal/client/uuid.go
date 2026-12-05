@@ -40,3 +40,6 @@ func newUUIDv4() string {
 	hex.Encode(s[24:], b[10:])
 	return string(s[:])
 }
+
+// NewIdempotencyKey mints a key for one ordering operation.
+func NewIdempotencyKey() string { return "tf-" + newUUIDv4() }

@@ -20,6 +20,12 @@ const (
 	CodeUnauthorized       = "unauthorized"
 	CodeForbidden          = "forbidden"
 	CodeInsufficientCredit = "insufficient_credit"
+	// CodeLimitReached is post-pay's spending limit (credit design step 9).
+	CodeLimitReached = "limit_reached"
+	// CodeSubscriptionService is DELETE /services/{id} on a subscription
+	// service (platform PLAN P4).
+	CodeSubscriptionService   = "subscription_service"
+	CodeIdempotencyInProgress = "idempotency_key_in_progress"
 )
 
 // APIError is a non-2xx answer of the API. Transport failures are never an
