@@ -2,8 +2,8 @@
 
 Terraform and OpenTofu provider for Faastic (`faastic/faastic`).
 
-v0.1 (in progress) manages projects, DNS zones and records, private networks, firewalls and registry contacts, and
-reads services, the catalog, zones and images. Billable services follow in later phases, created only on prepaid credit.
+v0.1 (in progress) manages projects, DNS zones and records, private networks, firewalls, registry contacts and the
+configuration of existing load balancers, and reads services, the catalog, zones and images. Billable services follow in later phases, created only on prepaid credit.
 
 - [Provider documentation](docs/index.md) (generated)
 - [Specification](design/SPEC.md)

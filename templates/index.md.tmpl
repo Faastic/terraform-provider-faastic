@@ -10,7 +10,8 @@ description: |-
 {{ .Description | trimspace }}
 
 This release (0.1) manages the free building blocks of an organization: projects, DNS zones and records, private
-networks, firewalls and registry contacts, and reads services, the catalog, zones and OS images. Servers, domains and
+networks, firewalls, registry contacts, and the listeners, targets and certificates of existing load balancers
+(also those on a subscription), and reads services, the catalog, zones and OS images. Servers, domains and
 other billable services come in later releases: created only on prepaid credit, never ordered on a subscription.
 
 ## Resources and data sources
@@ -25,12 +26,16 @@ other billable services come in later releases: created only on prepaid credit, 
 | [`faastic_firewall`](resources/firewall.md) | A reusable set of inbound rules. |
 | [`faastic_firewall_attachment`](resources/firewall_attachment.md) | A firewall applied to a server. |
 | [`faastic_domain_contact`](resources/domain_contact.md) | A saved registry contact. |
+| [`faastic_load_balancer_service`](resources/load_balancer_service.md) | A listener on an existing load balancer. |
+| [`faastic_load_balancer_target`](resources/load_balancer_target.md) | A server or IP address behind a load balancer. |
+| [`faastic_load_balancer_certificate`](resources/load_balancer_certificate.md) | A TLS certificate for `https` listeners (Let's Encrypt or your own). |
 | `faastic_projects`, `faastic_project` (data) | Projects, by id, name or the default one. |
 | `faastic_services`, `faastic_service` (data) | Services of every type, filtered by type, project or labels. |
 | `faastic_zones`, `faastic_zone` (data) | Locations that can be ordered in. |
 | `faastic_images`, `faastic_image` (data) | OS images, per zone. |
 | `faastic_products`, `faastic_product` (data) | The catalog with prices. |
 | `faastic_dns_zone`, `faastic_private_network`, `faastic_firewall` (data) | Existing objects by name. |
+| `faastic_load_balancer` (data) | A load balancer with its listeners, targets, health and sync state. |
 
 Guide: [Import your existing services](guides/import-existing.md).
 
@@ -64,6 +69,7 @@ needs no area.
 | `faastic_private_network`, `faastic_private_network_attachment` | `networks` |
 | `faastic_firewall`, `faastic_firewall_attachment` | `firewalls` |
 | `faastic_domain_contact` | `domains` |
+| `faastic_load_balancer_service`, `…_target`, `…_certificate`, `faastic_load_balancer` (data) | `load_balancers` |
 
 A token limited to projects or services sees only those; a read-only token can plan but not apply.
 
@@ -86,4 +92,6 @@ A token limited to projects or services sees only those; a read-only token can p
 | A DNS record's priority cannot be removed in place; removing it replaces the record. | — |
 | A saved domain contact cannot be edited: every change replaces it. | — |
 | Products have no stable slug yet; `faastic_product` looks them up by id or exact name. | Prefer the id. |
-| No servers, domains, databases, load balancers or hosting yet. | Use the portal, the API or MCP. |
+| Certificates have no single-object read; every refresh reads the organization's list. | — |
+| Listeners created by Kubernetes on a cluster's load balancer are never managed by Terraform. | Change the Kubernetes Service. |
+| No servers, domains, databases or hosting yet, and load balancers themselves cannot be created yet. | Use the portal, the API or MCP. |
