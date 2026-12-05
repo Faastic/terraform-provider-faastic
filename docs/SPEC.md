@@ -1,0 +1,293 @@
+# terraform-provider-faastic: specification
+
+Status: draft, 2026-12-05. Plan and phasing: [PLAN.md](PLAN.md).
+
+## 1. Purpose
+
+Manage Faastic infrastructure as code with the Faastic public API (`/v1`, API tokens).
+
+Two kinds of users, one provider:
+
+| User | Can do |
+|---|---|
+| **Subscription customer** (fixed monthly/annual services, paid by invoice) | Import existing services and manage them: power, SSH keys, firewalls, networks, DNS, domains, database users, load balancer config, hosting config. Cannot create billable services; those are ordered in the portal. |
+| **Credit customer** (prepaid balance) | Everything above, plus create and destroy billable services (servers, databases, S3, load balancers, domains, hosting) without an order or checkout. Billed from credit: services per hour, domains in full. |
+
+Managed Kubernetes ([platform PR #110](https://github.com/Faastic/platform/pull/110), not merged yet)
+is covered in §5.7: the cluster is billable, its kubeconfigs and registry tokens are free.
+
+Everything that costs nothing (DNS zones and records, private networks, firewalls, projects, users
+and databases inside a managed database, hosting websites/mailboxes) works the same for both.
+
+## 2. Principles
+
+- **Thin over the public API.** Every resource maps to documented `/v1` routes. The provider has no
+  backdoor and can never do more than the token can over HTTP (roles, token areas, project limits and
+  IP allow-lists apply unchanged).
+- **No surprise spending.** A plan never creates a billable service unless `billing = "credit"` is set
+  explicitly. Creating a service on subscription is refused in the provider, with a pointer to the
+  portal and to `terraform import`.
+- **No surprise destruction.** Destroy honours the service's delete protection. Terraform never
+  removes or cancels a subscription service: that is done in the portal.
+- **Stable identifiers.** Users write slugs (`zone = "be-ghe-1"`, `image = "ubuntu-24.04"`,
+  `product = "vps-s2"`), not UUIDs. State stores UUIDs.
+- **Asynchronous by default.** Provisioning is a job on the platform; the provider polls until the
+  service is `active` (or fails), within configurable timeouts.
+- **Same conventions as `terraform-provider-bootload`:** Go, Terraform Plugin Framework,
+  `terraform-plugin-framework-timeouts`, hand-written typed client, schema snapshot test, examples
+  doubling as tests, goreleaser, Registry docs generated with tfplugindocs.
+
+## 3. Provider configuration
+
+```hcl
+terraform {
+  required_providers {
+    faastic = { source = "faastic/faastic", version = "~> 0.1" }
+  }
+}
+
+provider "faastic" {
+  token    = var.faastic_token        # or FAASTIC_TOKEN
+  endpoint = "https://api.faastic.com" # or FAASTIC_ENDPOINT; default production
+}
+```
+
+| Attribute | Notes |
+|---|---|
+| `token` | Required, sensitive. `fst_…` API token. Env `FAASTIC_TOKEN`. |
+| `endpoint` | Optional. Env `FAASTIC_ENDPOINT`. For a reseller brand's API host or a test stack. |
+| `organization_id` | Computed from the token (`GET /v1/orgs/{orgId}/api-token`); a token is bound to one organization. Optional as an assertion: plan fails if the token belongs to another organization. |
+| `max_retries` | Optional, default 3. Retries 429/502/503/504 with backoff, honours `Retry-After`. |
+
+Every request sends `User-Agent: terraform-provider-faastic/<version> terraform/<version>`. Every
+create that orders something sends an `Idempotency-Key` derived from the resource address and a
+random nonce kept in private state, so a retried apply never orders twice.
+
+### Token scope
+
+The token needs `read_write` and the areas of the resources used (`servers`, `networks`, `firewalls`,
+`dns`, `domains`, `databases`, `load_balancers`, `hosting`, `storage`, `kubernetes`). Scaling a cluster
+above its plan's included nodes or raising its volume limit also needs `billing` (PR #110 enforces
+this). Creating billable services also
+needs the area that allows spending credit (see API prerequisite P5). A token limited to projects can
+only create in those projects. The provider reports a missing area as a clear error naming it.
+
+## 4. Billing model in the schema
+
+Every billable resource has:
+
+| Attribute | Type | Notes |
+|---|---|---|
+| `billing` | string, required on create | `credit` or `subscription`. Create allowed only with `credit`: Terraform never orders on subscription. On an imported service it reflects reality. Changing it switches billing (credit ↔ subscription, at the end of the paid period), not a replacement. |
+| `period` | string | Only for `subscription` (`monthly`, `quarterly`, `semiannual`, `annual`). Read-only after import. |
+| `paid_through` | string, computed | Subscription: end of the last paid period. |
+| `cancel_at_period_end` | bool, computed | Subscription: a cancellation is scheduled. |
+| `hourly_price` | number, computed | Credit: current price per hour excl. VAT (EUR). |
+| `delete_protection` | bool, default false | Destroy fails while true. |
+
+**Destroy semantics**
+
+- `credit`: the service is terminated now; hourly billing stops. Data is deleted.
+- `subscription`: **refused.** The plan fails with "<name> is a subscription service paid until
+  <date>; cancel it in the portal". To stop managing it without cancelling, use a `removed` block
+  with `lifecycle { destroy = false }` (Terraform ≥ 1.7) or `terraform state rm`. Once cancelled in the
+  portal and terminated, the next refresh drops it from state.
+
+**Insufficient credit** on create: the API answers `402 insufficient_credit` with the shortfall; the
+provider fails with "Credit balance €X is short by €Y for 24 hours of <product>. Top up at <portal>".
+
+## 5. Resources
+
+Legend: **$** billable (credit create, subscription import), **·** free.
+
+### 5.1 Organization-level
+
+| Resource | | API | Notes |
+|---|---|---|---|
+| `faastic_project` | · | `/projects` CRUD | `name`, `description`. Every service lives in a project. |
+| `faastic_dns_zone` | · | `/dns/zones` create/get/delete | `name`, `project_id`; computed `nameservers`, `dnssec` (enable via `dnssec = true`). |
+| `faastic_dns_record` | · | `/dns/zones/{id}/records` CRUD | `zone_id`, `name`, `type`, `content`, `ttl`, `priority`. Import `zone_id/record_id`. |
+| `faastic_private_network` | · | `/networks` create/list/delete | `name`, `cidr`, `zone`. Rename needs P7. |
+| `faastic_private_network_attachment` | · | `/networks/{nid}/attach`, `/detach` | `network_id`, `service_id`, optional `address`; computed `nic`. |
+| `faastic_firewall` | · | `/firewalls` CRUD | `name`, `rule { action, protocol, port, source, comment }` (ordered list). |
+| `faastic_firewall_attachment` | · | `/firewalls/{fid}/apply`, `/remove` | `firewall_id`, `service_id`. Computed `last_synced_at`, `last_error`. |
+| `faastic_domain_contact` | · | `/domain-contacts` create/list/delete | Registrant handle used by `faastic_domain`. Replace on change. |
+
+### 5.2 Servers
+
+`faastic_server` **$**: POST `/orders` (credit) / import; `/services/{id}/…` for day 2.
+
+| Attribute | | Notes |
+|---|---|---|
+| `project_id` | required, replace | |
+| `product` | required | Slug. Change = resize (`/services/{id}/resize`, credit) or plan change (`/subscriptions/{id}/change-plan`, subscription). Downsizing disk is refused by the API. |
+| `zone` | required, replace | Slug. |
+| `image` | required | OS image slug. Change = reinstall, only with `allow_reinstall = true` (destroys data). |
+| `name` | required | Label and host name. |
+| `ssh_keys` | list of strings | Public keys; `PUT /services/{id}/ssh-keys`. |
+| `power_state` | `running` / `stopped`, default `running` | `/services/{id}/power`. Stopped is billed at 20% of the hourly price. |
+| `ipv6` | bool | `/services/{id}/ipv6`. |
+| `reverse_dns` | map(ip → name) | `/services/{id}/rdns`. |
+| `labels` | map(string) | `PUT /services/{id}/labels`. |
+| `rebuild_protection`, `delete_protection` | bool | `PATCH /services/{id}/protection`. |
+| `billing`, `period` | | §4. |
+| computed | | `id`, `status`, `ipv4_address`, `ipv6_address`, `private_addresses`, `specs` (vcpu, memory, disk), `hourly_price`, `paid_through`. |
+
+The initial root password is never put in state. Use SSH keys; `faastic_server_credentials` (data
+source, sensitive, explicit) exists for people who need it.
+
+Snapshots and backups are operations, not desired state: out of scope (§8).
+
+### 5.3 Managed data services
+
+| Resource | | API | Notes |
+|---|---|---|---|
+| `faastic_database` | **$** | `/orders` + `/services/{id}/data/…` | `engine` (`postgresql`, `mysql`, `valkey`), `version`, `product`, `zone`, `network_id`, `mode` (valkey), `public_access` (+ allowed CIDRs), `maintenance_window`, `backup_schedule`, `parameters` (map), `restore_from_backup_id` (create only). Computed `host`, `port`, `ca_certificate`. Storage growth: `storage_gb`, increase-only (`/data/storage`). |
+| `faastic_database_user` | · | `/data/users` | `database_id`, `name`; computed sensitive `password`. Rotation: `password_version` (bump to rotate). |
+| `faastic_database_db` | · | `/data/databases` | `database_id`, `name`, `owner`. |
+| `faastic_s3_storage` | **$** | `/orders` + `/services/{id}/data/…` | `product`, `zone`, `network_id`; computed `endpoint`, sensitive access keys. |
+
+Admin credentials of the instance: data source `faastic_database_admin_credentials` (sensitive, explicit).
+
+### 5.4 Load balancers
+
+| Resource | | API | Notes |
+|---|---|---|---|
+| `faastic_load_balancer` | **$** | `/orders` + `/services/{id}/lb` | `product`, `zone`, `network_id`, `name`. Computed `ipv4_address`, `ipv6_address`. |
+| `faastic_load_balancer_service` | · | `/lb/services` CRUD | `protocol`, `listen_port`, `target_port`, `health_check {…}`, `certificate_ids`, `proxy_protocol`, `sticky_sessions`. |
+| `faastic_load_balancer_target` | · | `/lb/targets` CRUD | `service_id` (server) or `ip`, `use_private_ip`. |
+| `faastic_load_balancer_certificate` | · | `/services/{id}/lb/certificates` | `type = "managed"` (Let's Encrypt, `domains`) or `uploaded` (`certificate`, sensitive `private_key`). |
+
+Changes are applied with `POST /services/{id}/lb/apply` once per apply (debounced per load balancer).
+
+### 5.5 Domains
+
+`faastic_domain` **$**: register (credit, full price deducted) or transfer in (`auth_code`), or import.
+
+| Attribute | Notes |
+|---|---|
+| `name` | required, replace |
+| `registrant_contact_id`, `admin_contact_id`, `tech_contact_id` | `PUT /domains/{id}/contacts` |
+| `nameservers` | list; `PUT /domains/{id}/nameservers`. Mutually exclusive with `use_faastic_dns = true` (`/setup-dns`). |
+| `transfer_lock`, `auto_renew` | `PUT /domains/{id}/lock`, `/autorenew` |
+| `years` | create only, default 1 |
+| `auth_code` | create only, sensitive: transfer instead of register |
+| computed | `expires_at`, `status`, `renewal_price` |
+
+Destroy never deletes a domain at the registry: it turns auto-renew off and removes it from state,
+with a warning stating the expiry date. A domain on credit renews from credit if `auto_renew` is on.
+
+### 5.6 Shared hosting
+
+| Resource | | Notes |
+|---|---|---|
+| `faastic_hosting` | **$** | `/hosting/order`; `product`, `domain`. |
+| `faastic_hosting_website` | · | `/hosting/web`; `domain`, `aliases`, `php_version`, `template`, `ssl = "letsencrypt"`, `http_auth`. |
+| `faastic_hosting_mail_domain` | · | `/hosting/mail`; DKIM etc. computed as `dns_records` to feed `faastic_dns_record`. |
+| `faastic_hosting_mailbox` | · | `/mail/{domain}/accounts`; `quota_mb`, sensitive `password`, `forwards`, `autoreply`. |
+| `faastic_hosting_database` | · | `/hosting/databases`; sensitive `password`. |
+| `faastic_hosting_cron_job` | · | `/hosting/cron`. |
+
+### 5.7 Managed Kubernetes (platform PR #110)
+
+API under `/v1/orgs/{orgId}/services/{id}/kubernetes`, token area `kubernetes`. Ordering goes through
+the cart (`kubernetes` field on the service item), not `/orders`.
+
+`faastic_kubernetes_cluster` **$**
+
+| Attribute | | Notes |
+|---|---|---|
+| `project_id`, `zone` | required, replace | |
+| `product` | required, replace | Cluster plan slug (includes control plane, N nodes, registry, load balancer). |
+| `node_size` | required, replace | Server plan flagged "Kubernetes node"; one size per cluster. |
+| `node_count` | required | `PUT …/kubernetes/nodes`; nodes above the plan's included count are billed extra (credit: per hour at the node price ÷ 730, capped per month; subscription: add-on). Within the plan's min-max (3-20). Volumes and volume snapshots created inside the cluster are billed the same way. |
+| `version` | optional | Default: the catalog's default. Raising it = in-place node-by-node upgrade (`POST …/upgrade`); lowering is refused. Plan shows available versions as a validator. |
+| `name` | required | |
+| `hostname` | optional | `PUT …/kubernetes/hostname`: the customer's own API/registry name. |
+| `network_id` | optional, replace | Existing private network; otherwise the cluster creates its own. |
+| `api_access` | block | `mode` = `anywhere` / `list` / `private`, `rule { cidr, label }`: `PUT …/api-access`. |
+| `addons` | block, create only | `ingress` (Traefik), `cert_manager`. Changing after create needs P8. |
+| `volume_limit_gb` | optional | `PUT …/volume-limit` (raising needs the `billing` area). |
+| `app_backups` | block | Velero to the customer's own S3: `endpoint`, `bucket`, `region`, `access_key`, sensitive `secret_key`, `schedule`, `retention`: `PUT …/backups/apps`. |
+| `delete_volumes`, `delete_extra_load_balancers` | bool, default false | What destroy also removes (volumes and LBs created from inside the cluster). |
+| `billing`, `period`, `delete_protection` | | §4. |
+| computed | | `id`, `status`, `health`, `api_endpoint`, `ca_certificate`, `registry_hostname`, `ipv4_address` (LB), `node` list (name, role, address, status). |
+
+`faastic_kubernetes_registry_token` · : `cluster_id`, `name`, `permission` (`push`/`pull`), `expires_at`;
+computed `username`, sensitive `password` (shown once by the API, so it lives in state; mark the state
+as sensitive). Replace on change.
+
+`faastic_kubernetes_kubeconfig` (**ephemeral resource**, Terraform ≥ 1.10): `cluster_id`, `role`,
+`hours` (≤ 24: the API's limit for tokens). Returns `kubeconfig`, `host`, `token`,
+`cluster_ca_certificate`, never stored in state or plan. Designed to configure the `kubernetes` and
+`helm` providers in the same configuration. The API revokes nothing on close; the credential simply
+expires. For Terraform < 1.10 there is no fallback by design (a long-lived admin credential in state
+is what we want to avoid).
+
+Out of scope (operations, or owned by Kubernetes itself): control-plane snapshots and restores, app
+restores, node replacement, registry tag deletion, volumes and volume snapshots (created by claims,
+owned by the cluster), retry of a failed task.
+
+## 6. Data sources
+
+| Data source | Purpose |
+|---|---|
+| `faastic_organization` | Name, id, credit `balance`, hourly `burn_rate`, `days_left`. |
+| `faastic_products` / `faastic_product` | Catalog: slug, type, specs, monthly and hourly price, periods. Filter by `type`. |
+| `faastic_zones` / `faastic_zone` | Locations a customer may use. |
+| `faastic_images` / `faastic_image` | OS images per zone. |
+| `faastic_project`, `faastic_projects` | Lookup by name. |
+| `faastic_service`, `faastic_services` | Any service, filter by type/project/labels. |
+| `faastic_dns_zone`, `faastic_domain`, `faastic_private_network`, `faastic_firewall` | Lookup existing by name. |
+| `faastic_kubernetes_options` | Versions, node sizes, cluster plans per zone (`GET /kubernetes/options`). |
+| `faastic_kubernetes_cluster` | Existing cluster by name or id. |
+| `faastic_server_credentials`, `faastic_database_admin_credentials`, `faastic_database_connection` | Sensitive, explicit reads. |
+
+## 7. Import
+
+Every resource supports `terraform import` by UUID; child resources by `parent_id/child_id`
+(`faastic_dns_record`: `zone_id/record_id`). A Terraform 1.5+ `import {}` block works the same.
+`terraform plan -generate-config-out` produces config for an existing account: the onboarding path
+for subscription customers.
+
+## 8. Out of scope for v1
+
+- Ordering on subscription, and cancelling or removing subscription services: portal only.
+- Snapshots, backups, restores, reinstall-as-action, rescue mode, ISO mounting, console: operations,
+  not desired state. They belong in the CLI or MCP.
+- Per-server ad-hoc firewall rules (positional API); use `faastic_firewall` + attachment.
+- Account-level settings (2FA, sessions, members, API tokens), billing documents, support tickets.
+- AI API keys (possible later: `faastic_ai_key`).
+- Kubernetes operations listed at the end of §5.7.
+- Legacy storage (TrueNAS shares).
+
+## 9. Errors, timeouts, drift
+
+- API errors are typed (`{ error: { code, message, details } }`); the provider shows `message`, and the
+  `code` in the diagnostic summary. Provider never prints tokens or secrets.
+- Default timeouts: create 30 min (Kubernetes clusters, upgrades and scaling), 20 min (servers,
+  databases), 10 min (other), update 10 min, delete 10 min;
+  overridable per resource with `timeouts {}`.
+- A service in `failed` provisioning: create fails, the resource is tainted (destroy on credit stops
+  billing).
+- Drift: read refreshes everything the API returns. A service suspended for an empty credit balance
+  shows `status = "suspended"` and the plan warns ("credit used up since <date>; deleted after 90 days").
+- 404 on read removes the resource from state.
+
+## 10. Testing
+
+- Unit: client against `httptest` fixtures; schema snapshot test; validators.
+- Contract: CI fetches `/v1/openapi.json` from the test stack and fails when a route or field the
+  provider uses disappears or changes type.
+- Acceptance (`TF_ACC=1`): against a dedicated test organization on the test stack, on credit,
+  with sweepers that delete anything named `tfacc-*`. Runs nightly and before each release.
+- Examples in `examples/` are planned in CI against the mock API.
+
+## 11. Release
+
+- Published as `faastic/faastic` on the Terraform Registry and the OpenTofu Registry. GPG-signed
+  goreleaser builds, semver, CHANGELOG.
+- `0.x` until servers, networks, firewalls, DNS and domains are stable; `1.0` with databases and
+  load balancers.
+- Docs generated by tfplugindocs from schema descriptions + `examples/`, plus guides:
+  "Import your existing services", "Run on credit", "Token scopes".
