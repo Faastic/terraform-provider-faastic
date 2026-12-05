@@ -12,6 +12,7 @@ Two kinds of users, one provider:
 |---|---|
 | **Subscription customer** (fixed monthly/annual services, paid by invoice) | Import existing services and manage them: power, SSH keys, firewalls, networks, DNS, domains, database users, load balancer config, hosting config. Cannot create billable services; those are ordered in the portal. |
 | **Credit customer** (prepaid balance) | Everything above, plus create and destroy billable services (servers, databases, S3, load balancers, domains, hosting) without an order or checkout. Billed from credit: services per hour, domains in full. |
+| **Post-pay customer** (vetted, with a limit) | The same as a credit customer, but usage is invoiced on the 1st for the past month and charged automatically, within the limit the operator set. |
 
 Managed Kubernetes ([platform PR #110](https://github.com/Faastic/platform/pull/110), not merged yet)
 is covered in §5.7: the cluster is billable, its kubeconfigs and registry tokens are free.
@@ -78,7 +79,7 @@ Every billable resource has:
 
 | Attribute | Type | Notes |
 |---|---|---|
-| `billing` | string, required on create | `credit` or `subscription`. Create allowed only with `credit`: Terraform never orders on subscription. On an imported service it reflects reality. Changing it switches billing (credit ↔ subscription, at the end of the paid period), not a replacement. |
+| `billing` | string, required on create | `credit`, `postpaid` or `subscription`. Create allowed only with `credit` or `postpaid` (the organization's mode; the API refuses the other): Terraform never orders on subscription. On an imported service it reflects reality. Changing it switches billing (credit ↔ subscription, at the end of the paid period), not a replacement. |
 | `period` | string | Only for `subscription` (`monthly`, `quarterly`, `semiannual`, `annual`). Read-only after import. |
 | `paid_through` | string, computed | Subscription: end of the last paid period. |
 | `cancel_at_period_end` | bool, computed | Subscription: a cancellation is scheduled. |
@@ -87,7 +88,7 @@ Every billable resource has:
 
 **Destroy semantics**
 
-- `credit`: the service is terminated now; hourly billing stops. Data is deleted.
+- `credit` / `postpaid`: the service is terminated now; hourly billing stops. Data is deleted.
 - `subscription`: **refused.** The plan fails with "<name> is a subscription service paid until
   <date>; cancel it in the portal". To stop managing it without cancelling, use a `removed` block
   with `lifecycle { destroy = false }` (Terraform ≥ 1.7) or `terraform state rm`. Once cancelled in the
@@ -95,6 +96,8 @@ Every billable resource has:
 
 **Insufficient credit** on create: the API answers `402 insufficient_credit` with the shortfall; the
 provider fails with "Credit balance €X is short by €Y for 24 hours of <product>. Top up at <portal>".
+For post-pay the API answers `402 limit_reached` with the amount; the provider names the limit and
+what is used of it.
 
 ## 5. Resources
 
