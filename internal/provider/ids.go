@@ -30,6 +30,11 @@ var ImportIDForms = map[string][]string{
 	"faastic_load_balancer_certificate":  {"<certificate_uuid>"},
 	"faastic_server":                     {"<service_uuid>"},
 	"faastic_domain":                     {"<service_uuid>"},
+	"faastic_database":                   {"<service_uuid>"},
+	"faastic_database_user":              {"<service_uuid>/<user_name>"},
+	"faastic_database_db":                {"<service_uuid>/<database_name>"},
+	"faastic_s3_storage":                 {"<service_uuid>"},
+	"faastic_load_balancer":              {"<service_uuid>"},
 }
 
 // parseImportID splits id into n UUID parts separated by "/" and lower-cases

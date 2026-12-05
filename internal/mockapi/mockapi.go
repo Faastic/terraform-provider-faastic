@@ -52,6 +52,7 @@ type Server struct {
 	fws      map[string]map[string]any
 	contacts map[string]map[string]any
 	lbs      map[string]*lbState
+	data     map[string]*dataInst
 	certs    map[string]map[string]any
 	// Requests counts requests by "METHOD path-template".
 	Requests map[string]int
@@ -78,7 +79,7 @@ func New() *Server {
 			svc(ServerID, "vps", "web-1.example.com", map[string]string{"role": "web"}),
 			svc(Server2ID, "vps", "web-2.example.com", map[string]string{"role": "web"}),
 			svc(DomainServiceID, "domain", DomainName, nil),
-			svc(LoadBalancerID, "load_balancer", "lb-1", nil),
+			withProduct(svc(LoadBalancerID, "load_balancer", "lb-1", nil), ProductLBID, "LB S1"),
 		},
 		zones:        map[string]map[string]any{},
 		records:      map[string][]map[string]any{},
@@ -87,6 +88,7 @@ func New() *Server {
 		contacts:     map[string]map[string]any{},
 		lbs:          map[string]*lbState{LoadBalancerID: {algorithm: "round_robin", ipv4: "203.0.113.10"}},
 		certs:        map[string]map[string]any{},
+		data:         map[string]*dataInst{},
 		billing:      newBillingState(),
 		LoseResponse: map[string]bool{},
 		Requests:     map[string]int{},
@@ -281,8 +283,10 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 					out[k] = v
 				}
 				out["productSlug"], out["billingMode"] = nil, nil
-				if out["productId"] == ProductID {
-					out["productSlug"] = "vps-s2"
+				for _, p := range catalog()["products"].([]any) {
+					if pm := p.(map[string]any); pm["id"] == out["productId"] && pm["slug"] != nil {
+						out["productSlug"] = pm["slug"]
+					}
 				}
 				if sb := s.subOf(seg[1]); sb != nil {
 					out["billingMode"] = sb["billingMode"]
@@ -528,6 +532,9 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 	if st, out, e, ok := s.routeBilling(tmpl, seg, body); ok {
 		return st, out, e
 	}
+	if st, out, e, ok := s.routeData(tmpl, seg, body); ok {
+		return st, out, e
+	}
 	if st, out, e, ok := s.routeLB(tmpl, seg, body); ok {
 		return st, out, e
 	}
@@ -662,6 +669,18 @@ func catalog() map[string]any {
 			map[string]any{"id": ProductID, "slug": "vps-s2", "type": "vps", "name": "VPS S2", "description": "2 vCPU, 4 GB",
 				"availability": map[string]any{"available": true, "remaining": nil, "unlimited": true},
 				"prices":       []any{map[string]any{"period": "monthly", "amountCents": 1500, "setupFeeCents": 0, "currency": "EUR"}}},
+			map[string]any{"id": ProductPostgresID, "slug": "pg-s1", "type": "database", "name": "PostgreSQL S1", "spec": map[string]any{"engine": "postgres"},
+				"availability": map[string]any{"available": true, "unlimited": true},
+				"prices":       []any{map[string]any{"period": "monthly", "amountCents": 2500, "setupFeeCents": 0, "currency": "EUR"}}},
+			map[string]any{"id": ProductValkeyID, "slug": "valkey-s1", "type": "database", "name": "Valkey S1", "spec": map[string]any{"engine": "valkey"},
+				"availability": map[string]any{"available": true, "unlimited": true},
+				"prices":       []any{map[string]any{"period": "monthly", "amountCents": 1200, "setupFeeCents": 0, "currency": "EUR"}}},
+			map[string]any{"id": ProductS3ID, "slug": "s3-250", "type": "object_storage", "name": "S3 250 GB", "spec": map[string]any{"engine": "garage"},
+				"availability": map[string]any{"available": true, "unlimited": true},
+				"prices":       []any{map[string]any{"period": "monthly", "amountCents": 900, "setupFeeCents": 0, "currency": "EUR"}}},
+			map[string]any{"id": ProductLBID, "slug": "lb-s1", "type": "load_balancer", "name": "LB S1",
+				"availability": map[string]any{"available": true, "unlimited": true},
+				"prices":       []any{map[string]any{"period": "monthly", "amountCents": 1000, "setupFeeCents": 0, "currency": "EUR"}}},
 			map[string]any{"id": "0b6c1a2e-0000-4000-8000-0000000000d2", "type": "domain", "name": ".be domain",
 				"availability": map[string]any{"available": true, "unlimited": true},
 				"prices":       []any{map[string]any{"period": "annual", "amountCents": 900, "setupFeeCents": 0, "currency": "EUR"}}},
@@ -706,4 +725,9 @@ func (s *Server) DropAllRecords() {
 	for k := range s.records {
 		s.records[k] = nil
 	}
+}
+
+func withProduct(sv map[string]any, id, name string) map[string]any {
+	sv["productId"], sv["productName"] = id, name
+	return sv
 }

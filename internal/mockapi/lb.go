@@ -183,6 +183,17 @@ func (s *Server) routeLB(tmpl string, seg []string, body map[string]any) (int, a
 			return done(0, nil, e)
 		}
 		return done(200, s.lbView(seg[1]), nil)
+	case "PATCH services/:id/lb":
+		lb, e := lbOf()
+		if e != nil {
+			return done(0, nil, e)
+		}
+		a := str(body, "algorithm")
+		if a != "round_robin" && a != "least_connections" && a != "source_ip" {
+			return done(0, nil, errInvalid("Algorithm must be round_robin, least_connections or source_ip"))
+		}
+		lb.algorithm = a
+		return done(200, s.lbView(seg[1]), nil)
 	case "POST services/:id/lb/apply":
 		return done(200, map[string]any{"ok": true}, nil)
 

@@ -62,3 +62,33 @@ func (v ipAddrValidator) ValidateString(ctx context.Context, req validator.Strin
 			"\""+req.ConfigValue.ValueString()+"\" "+v.Description(ctx)+".")
 	}
 }
+
+// cidrValidator requires a range in canonical CIDR form (10.0.0.0/8,
+// 2001:db8::/32, 198.51.100.7/32): the API stores a bare address as /32 or
+// /128 and a range by its network address, so anything else would show as a
+// change on every plan.
+func cidrValidator() validator.String { return cidrFormValidator{} }
+
+type cidrFormValidator struct{}
+
+func (cidrFormValidator) Description(context.Context) string {
+	return "must be an IPv4 or IPv6 range in CIDR form, e.g. 198.51.100.0/24 or 198.51.100.7/32"
+}
+
+func (v cidrFormValidator) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
+
+func (v cidrFormValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	s := req.ConfigValue.ValueString()
+	_, n, err := net.ParseCIDR(s)
+	if err != nil {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid range", "\""+s+"\" "+v.Description(ctx)+".")
+		return
+	}
+	if n.String() != s {
+		resp.Diagnostics.AddAttributeError(req.Path, "Range not in canonical form",
+			"\""+s+"\" is stored by the API as \""+n.String()+"\"; write it that way.")
+	}
+}

@@ -190,6 +190,15 @@ func (c *Client) UpdateLBTarget(ctx context.Context, serviceID, targetID string,
 	return &out, nil
 }
 
+// SetLBAlgorithm is PATCH /services/{id}/lb.
+func (c *Client) SetLBAlgorithm(ctx context.Context, serviceID, algorithm string) (*LoadBalancer, error) {
+	var out LoadBalancer
+	if err := c.Do(ctx, http.MethodPatch, c.lbPath(serviceID), nil, map[string]string{"algorithm": algorithm}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // DeleteLBTarget removes a target.
 func (c *Client) DeleteLBTarget(ctx context.Context, serviceID, targetID string) error {
 	return c.Do(ctx, http.MethodDelete, c.lbPath(serviceID, "targets", targetID), nil, nil, nil)
