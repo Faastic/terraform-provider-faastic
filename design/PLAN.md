@@ -16,7 +16,7 @@ Credit steps refer to `docs/billing/prepaid-credit.md` (platform PR #127 is step
 | P5 | **Token area for spending credit** + optional per-token spending limit. | Least-privilege Terraform tokens | Credit step 7 |
 | P6 | **Product slugs** (zones and OS images have them; products don't). Unique per brand, stable across renames. | `product = "vps-s2"` | **Done in platform PR #131** (catalog `slug`, `productSlug` on orders and service views). |
 | P7 | **Update/read gaps**: rename a private network (`PATCH /networks/{nid}`), rename a service (`name`/host name), `GET` by id for networks and firewall templates (today list-only; the provider can filter, so optional). | Clean in-place updates | **Mostly done in platform PR #131**: `GET`/`PATCH /networks/{nid}`, `GET /firewalls/{fid}`, `GET /domain-contacts/{id}`. Still open: renaming a service (P17). |
-| P8 | **Kubernetes settings after create**: `PATCH` for add-ons (ingress, cert-manager), maintenance window, auto-upgrade (in PR #110's spec, not in its as-built routes). | `addons` updatable in place | PR #110 follow-up |
+| P8 | **Kubernetes settings after create**: `PATCH` for add-ons (ingress, cert-manager), maintenance window, auto-upgrade (in PR #110's spec, not in its as-built routes). | `addons` updatable in place | **Done in PR #110 as built**: `PATCH …/kubernetes` takes `autoUpgrade`, `maintenance` and `addons`. |
 | P9 | **Billing switch** credit ↔ subscription per service (`PATCH /subscriptions/{id}/billing-mode` with `credit`). | Changing `billing` in place | Credit "switching" |
 | P10 | **`GET /credit`**: balance, hourly burn rate, days left. | `faastic_organization` data source, plan warnings | Credit step 7 |
 | P11 | **OpenAPI completeness**: response schemas for every route the provider uses (several are `additionalProperties: true`), published at `/v1/openapi.json`. | Contract tests | Ongoing |
@@ -24,7 +24,7 @@ Credit steps refer to `docs/billing/prepaid-credit.md` (platform PR #127 is step
 | P13 | **Plan change on credit**: `change-plan` refuses `billingMode = credit` ("not available yet"); on a subscription an upgrade needs a checkout. | `faastic_server.product` in place | Credit follow-up |
 | P14 | **Reverse DNS API**: `POST /services/{id}/rdns` opens a support ticket; a direct, idempotent PTR update would make `reverse_dns` converge. | `reverse_dns` | New, small |
 | P15 | **`PUT /domains/{id}/autorenew` on a credit domain** writes `billingMode = manual/auto` over `credit` (PR #128): it must refuse, or keep credit. The provider never calls it for credit domains. | Correct renewals of credit domains | Bug in PR #128 |
-| P16 | **Kubernetes termination options**: `DELETE /services/{id}` (PR #131) takes no body; a cluster needs `deleteVolumes` / `deleteExtraLoadBalancers` (or a documented default) before Terraform can destroy one. | Destroy of `faastic_kubernetes_cluster` | New, after PR #110 |
+| P16 | **Kubernetes termination options**: `DELETE /services/{id}` (PR #131) takes no body; a cluster needs `deleteVolumes` / `deleteExtraLoadBalancers` (or a documented default) before Terraform can destroy one. | Destroy of `faastic_kubernetes_cluster` | **Resolved without a change**: PR #110's terminate hook queues the cluster's `delete` task, which removes the VMs (and the volumes and snapshots on them), the dedicated load balancers, the cluster's own private network and DNS records. No options are needed; the provider documents that everything goes. |
 | P18 | **Load balancer on a private network**: `/orders` takes `networkId` for databases and S3 only. | `faastic_load_balancer.network_id` | New, small |
 | P19 | **Data instance read for every role and state**: the provider reads `GET …/data` after `GET /services/{id}`; a terminated instance answers `400 "has been deleted"` instead of `404`, which the provider has to match on its message. A `404` (or a `state`) would be cleaner. | Robust refresh of users and databases | New, small |
 | P17 | **Rename a service** (`label` / host name) by the customer. | `faastic_server.name` and other `name`s in place | New, small |
@@ -75,11 +75,15 @@ Each phase ends with a tagged release, docs and acceptance tests green.
 - Shared base for billable services (`billable_service.go`): order, wait, read, labels/protection,
   subscription-safe destroy. Open: P18, P19.
 
-### Phase 4: Kubernetes → `v0.4.0` (needs PR #110 merged, P1 incl. cart, P3 add-ons, P4)
-- `faastic_kubernetes_cluster`, `faastic_kubernetes_registry_token`, ephemeral
-  `faastic_kubernetes_kubeconfig`, data sources `faastic_kubernetes_options`, `faastic_kubernetes_cluster`.
+### Phase 4: Kubernetes → `v0.4.0` (built, provider PR #7; needs platform PR #110 merged, cart on credit from PR #128, P3 add-ons)
+- `faastic_kubernetes_cluster` (ordered through `POST /cart/checkout` with a `kubernetes` item, on credit
+  or post-pay; version upgrades, node count, hostname, API access, add-ons, maintenance, auto-upgrade,
+  volume and load balancer limits, app backups), `faastic_kubernetes_registry_token` (pull only through
+  an API token), ephemeral `faastic_kubernetes_kubeconfig` (revoked on close), data sources
+  `faastic_kubernetes_options`, `faastic_kubernetes_cluster`.
 - Example: cluster + `kubernetes`/`helm` providers configured from the ephemeral kubeconfig in one
   configuration.
+- Open: renaming a cluster (P17); hourly billing of extra nodes and volumes on credit (P3).
 
 ### Phase 5: shared hosting → `v0.5.0`
 - `faastic_hosting` and its websites, mail domains, mailboxes, databases, cron jobs.

@@ -251,6 +251,132 @@
         }
       }
     },
+    "faastic_kubernetes_cluster": {
+      "attributes": {
+        "ca_certificate": {
+          "computed": true,
+          "type": "string"
+        },
+        "endpoint": {
+          "computed": true,
+          "type": "string"
+        },
+        "hostname": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "ipv4_address": {
+          "computed": true,
+          "type": "string"
+        },
+        "ipv6_address": {
+          "computed": true,
+          "type": "string"
+        },
+        "name": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "network_id": {
+          "computed": true,
+          "type": "string"
+        },
+        "node_count": {
+          "computed": true,
+          "type": "int64"
+        },
+        "registry_hostname": {
+          "computed": true,
+          "type": "string"
+        },
+        "registry_public_hostname": {
+          "computed": true,
+          "type": "string"
+        },
+        "state": {
+          "computed": true,
+          "type": "string"
+        },
+        "upgrades_available": {
+          "computed": true,
+          "type": "list(string)"
+        },
+        "version": {
+          "computed": true,
+          "type": "string"
+        }
+      }
+    },
+    "faastic_kubernetes_options": {
+      "attributes": {
+        "default_version": {
+          "computed": true,
+          "type": "string"
+        },
+        "plans": {
+          "attributes": {
+            "id": {
+              "computed": true,
+              "type": "string"
+            },
+            "included_nodes": {
+              "computed": true,
+              "type": "int64"
+            },
+            "max_nodes": {
+              "computed": true,
+              "type": "int64"
+            },
+            "name": {
+              "computed": true,
+              "type": "string"
+            },
+            "node_disk_gb": {
+              "computed": true,
+              "type": "int64"
+            },
+            "node_ram_mb": {
+              "computed": true,
+              "type": "int64"
+            },
+            "node_vcpu": {
+              "computed": true,
+              "type": "int64"
+            },
+            "registry_gb": {
+              "computed": true,
+              "type": "int64"
+            },
+            "slug": {
+              "computed": true,
+              "type": "string"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        },
+        "versions": {
+          "attributes": {
+            "default": {
+              "computed": true,
+              "type": "bool"
+            },
+            "version": {
+              "computed": true,
+              "type": "string"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        }
+      }
+    },
     "faastic_load_balancer": {
       "attributes": {
         "algorithm": {
@@ -1330,6 +1456,274 @@
       },
       "import_id_forms": [
         "<firewall_uuid>/<service_uuid>"
+      ]
+    },
+    "faastic_kubernetes_cluster": {
+      "attributes": {
+        "accept_terms": {
+          "optional": true,
+          "type": "bool"
+        },
+        "api_access": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "api_access_rules": {
+          "computed": true,
+          "optional": true,
+          "type": "map(string)"
+        },
+        "app_backups": {
+          "attributes": {
+            "access_key_id": {
+              "required": true,
+              "type": "string"
+            },
+            "bucket": {
+              "required": true,
+              "type": "string"
+            },
+            "endpoint": {
+              "required": true,
+              "type": "string"
+            },
+            "hour": {
+              "computed": true,
+              "optional": true,
+              "type": "int64"
+            },
+            "keep_days": {
+              "computed": true,
+              "optional": true,
+              "type": "int64"
+            },
+            "prefix": {
+              "computed": true,
+              "optional": true,
+              "type": "string"
+            },
+            "region": {
+              "computed": true,
+              "optional": true,
+              "type": "string"
+            },
+            "secret_access_key": {
+              "required": true,
+              "sensitive": true,
+              "type": "string"
+            },
+            "volumes": {
+              "computed": true,
+              "optional": true,
+              "type": "bool"
+            }
+          },
+          "optional": true,
+          "type": "object"
+        },
+        "auto_upgrade": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "billing": {
+          "required": true,
+          "type": "string"
+        },
+        "ca_certificate": {
+          "computed": true,
+          "type": "string"
+        },
+        "cancel_at_period_end": {
+          "computed": true,
+          "type": "bool"
+        },
+        "cert_manager": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "delete_protection": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "endpoint": {
+          "computed": true,
+          "type": "string"
+        },
+        "hostname": {
+          "optional": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "ingress": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "ipv4_address": {
+          "computed": true,
+          "type": "string"
+        },
+        "ipv6_address": {
+          "computed": true,
+          "type": "string"
+        },
+        "labels": {
+          "computed": true,
+          "optional": true,
+          "type": "map(string)"
+        },
+        "load_balancer_limit": {
+          "computed": true,
+          "optional": true,
+          "type": "int64"
+        },
+        "maintenance_day": {
+          "computed": true,
+          "optional": true,
+          "type": "int64"
+        },
+        "maintenance_hour": {
+          "computed": true,
+          "optional": true,
+          "type": "int64"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "network_id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "node_count": {
+          "computed": true,
+          "optional": true,
+          "type": "int64"
+        },
+        "nodes": {
+          "attributes": {
+            "address": {
+              "computed": true,
+              "type": "string"
+            },
+            "name": {
+              "computed": true,
+              "type": "string"
+            },
+            "role": {
+              "computed": true,
+              "type": "string"
+            },
+            "state": {
+              "computed": true,
+              "type": "string"
+            },
+            "version": {
+              "computed": true,
+              "type": "string"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        },
+        "paid_through": {
+          "computed": true,
+          "type": "string"
+        },
+        "product": {
+          "required": true,
+          "type": "string"
+        },
+        "product_id": {
+          "computed": true,
+          "type": "string"
+        },
+        "project_id": {
+          "required": true,
+          "type": "string"
+        },
+        "registry_hostname": {
+          "computed": true,
+          "type": "string"
+        },
+        "registry_public_hostname": {
+          "computed": true,
+          "type": "string"
+        },
+        "state": {
+          "computed": true,
+          "type": "string"
+        },
+        "status": {
+          "computed": true,
+          "type": "string"
+        },
+        "version": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "volume_limit_gb": {
+          "computed": true,
+          "optional": true,
+          "type": "int64"
+        },
+        "zone": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<service_uuid>"
+      ]
+    },
+    "faastic_kubernetes_registry_token": {
+      "attributes": {
+        "cluster_id": {
+          "required": true,
+          "type": "string"
+        },
+        "days": {
+          "optional": true,
+          "type": "int64"
+        },
+        "expires_at": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "password": {
+          "computed": true,
+          "sensitive": true,
+          "type": "string"
+        },
+        "scope": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "username": {
+          "computed": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<cluster_uuid>/<token_uuid>"
       ]
     },
     "faastic_load_balancer": {

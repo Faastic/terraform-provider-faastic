@@ -215,38 +215,46 @@ renewing from credit until it is cancelled in the portal.
 ### 5.7 Managed Kubernetes (platform PR #110)
 
 API under `/v1/orgs/{orgId}/services/{id}/kubernetes`, token area `kubernetes`. Ordering goes through
-the cart (`kubernetes` field on the service item), not `/orders`.
+the cart (`POST /cart/checkout`, a `service` item with a `kubernetes` field, `payWith` `credit` or
+`postpaid`, `Idempotency-Key`), not `/orders`.
 
-`faastic_kubernetes_cluster` **$**
+`faastic_kubernetes_cluster` **$** (as built in provider PR #7)
 
 | Attribute | | Notes |
 |---|---|---|
-| `project_id`, `zone` | required, replace | |
-| `product` | required, replace | Cluster plan slug (includes control plane, N nodes, registry, load balancer). |
-| `node_size` | required, replace | Server plan flagged "Kubernetes node"; one size per cluster. |
-| `node_count` | required | `PUT …/kubernetes/nodes`; nodes above the plan's included count are billed extra (credit: per hour at the node price ÷ 730, capped per month; subscription: add-on). Within the plan's min-max (3-20). Volumes and volume snapshots created inside the cluster are billed the same way. |
-| `version` | optional | Default: the catalog's default. Raising it = in-place node-by-node upgrade (`POST …/upgrade`); lowering is refused. Plan shows available versions as a validator. |
-| `name` | required | |
-| `hostname` | optional | `PUT …/kubernetes/hostname`: the customer's own API/registry name. |
-| `network_id` | optional, replace | Existing private network; otherwise the cluster creates its own. |
-| `api_access` | block | `mode` = `anywhere` / `list` / `private`, `rule { cidr, label }`: `PUT …/api-access`. |
-| `addons` | block, create only | `ingress` (Traefik), `cert_manager`. Changing after create needs P8. |
-| `volume_limit_gb` | optional | `PUT …/volume-limit` (raising needs the `billing` area). |
-| `app_backups` | block | Velero to the customer's own S3: `endpoint`, `bucket`, `region`, `access_key`, sensitive `secret_key`, `schedule`, `retention`: `PUT …/backups/apps`. |
-| `delete_volumes`, `delete_extra_load_balancers` | bool, default false | What destroy also removes (volumes and LBs created from inside the cluster). |
-| `billing`, `period`, `delete_protection` | | §4. |
-| computed | | `id`, `status`, `health`, `api_endpoint`, `ca_certificate`, `registry_hostname`, `ipv4_address` (LB), `node` list (name, role, address, status). |
+| `project_id`, `zone`, `product` | required, replace | `product`: the cluster plan's slug (`k8s-s`) or id. The plan fixes the node size (vCPU, RAM, disk), the included and maximum node count and the registry size: there is no separate `node_size`. |
+| `name` | required | ≤ 40 characters. Renaming needs P17 (refused at plan time until then). |
+| `version` | optional, computed | Default: the platform's default. Raising it upgrades in place (`POST …/upgrade`, only to a version in `upgradesAvailable`); lowering is refused at plan time. |
+| `node_count` | optional, computed | `PUT …/kubernetes/nodes`, within the plan's range. Nodes above the included count are billed extra (credit: per hour, P3). |
+| `hostname` | optional | `PUT …/kubernetes/hostname`; `endpoint` and the registry's public name follow. |
+| `network_id` | optional, computed, replace | Existing private network; otherwise the cluster creates its own (deleted with it). |
+| `api_access` | optional, computed | `anywhere` / `list` / `private`: `PUT …/api-access`. |
+| `api_access_rules` | optional, computed | Map of CIDR to label (a map, not a list of objects, so an unset value stays "not managed" without plan noise). |
+| `ingress`, `cert_manager` | optional, computed | Add-ons, changeable after create (`PATCH …/kubernetes`). |
+| `maintenance_day`, `maintenance_hour`, `auto_upgrade` | optional, computed | `PATCH …/kubernetes`. |
+| `volume_limit_gb`, `load_balancer_limit` | optional, computed | `PUT …/volume-limit`, `PUT …/load-balancer-limit`. |
+| `app_backups` | optional object | Velero to the customer's own S3: `endpoint`, `bucket`, `region`, `prefix`, `access_key_id`, sensitive `secret_access_key` (kept in state; the API never returns it), `hour`, `keep_days`, `volumes`. Unset: off. |
+| `billing`, `accept_terms`, `labels`, `delete_protection` | | §4. |
+| computed | | `id`, `status`, `state`, `endpoint`, `ca_certificate`, `ipv4_address`, `ipv6_address`, `registry_hostname`, `registry_public_hostname`, `nodes` (name, role, state, address, version). |
 
-`faastic_kubernetes_registry_token` · : `cluster_id`, `name`, `permission` (`push`/`pull`), `expires_at`;
-computed `username`, sensitive `password` (shown once by the API, so it lives in state; mark the state
-as sensitive). Replace on change.
+Destroy terminates the service (`DELETE /services/{id}`, platform PR #131); the cluster's delete task
+removes its VMs with their volumes and snapshots, its dedicated load balancers, its own network and its
+DNS records. There are no destroy options (P16 resolved).
 
-`faastic_kubernetes_kubeconfig` (**ephemeral resource**, Terraform ≥ 1.10): `cluster_id`, `role`,
-`hours` (≤ 24: the API's limit for tokens). Returns `kubeconfig`, `host`, `token`,
-`cluster_ca_certificate`, never stored in state or plan. Designed to configure the `kubernetes` and
-`helm` providers in the same configuration. The API revokes nothing on close; the credential simply
-expires. For Terraform < 1.10 there is no fallback by design (a long-lived admin credential in state
-is what we want to avoid).
+`faastic_kubernetes_registry_token` (free): `cluster_id`, `name`, `scope` (`pull` only: the API
+refuses push tokens through an API token, they're created in the portal), `days`; computed `username`,
+sensitive `password` (shown once by the API, so it lives in state; null after import), `expires_at`.
+Every change replaces it; destroy revokes it. Import `<cluster_uuid>/<token_uuid>`.
+
+`faastic_kubernetes_kubeconfig` (**ephemeral resource**, Terraform ≥ 1.10 / OpenTofu ≥ 1.11):
+`cluster_id`, `role` (`cluster-admin` default, or `view`), `hours` (1-24, default 1), `name`. Returns
+`kubeconfig`, `host`, `token`, `cluster_ca_certificate`, `expires_at`, never stored in state or plan.
+`Close` revokes it (`DELETE …/kubeconfigs/{id}`); a failed revoke is a warning, the token expires
+anyway. Designed to configure the `kubernetes` and `helm` providers in the same configuration. For
+Terraform < 1.10 there is no fallback by design.
+
+Data sources: `faastic_kubernetes_options` (plans with slug and node size, versions, default version),
+`faastic_kubernetes_cluster` (by `id` or `name`: endpoint, CA, version, `upgrades_available`).
 
 Out of scope (operations, or owned by Kubernetes itself): control-plane snapshots and restores, app
 restores, node replacement, registry tag deletion, volumes and volume snapshots (created by claims,

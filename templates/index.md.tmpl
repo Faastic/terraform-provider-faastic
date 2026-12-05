@@ -37,6 +37,9 @@ managed, but Terraform never destroys them: cancel them in the portal.
 | [`faastic_database_db`](resources/database_db.md) | A database inside an instance, or an S3 bucket. |
 | [`faastic_s3_storage`](resources/s3_storage.md) | An S3-compatible object storage instance: created on credit or post-pay, or imported. |
 | [`faastic_load_balancer`](resources/load_balancer.md) | A load balancer: created on credit or post-pay, or imported. |
+| [`faastic_kubernetes_cluster`](resources/kubernetes_cluster.md) | A managed Kubernetes cluster: created on credit or post-pay, or imported; upgrades, scaling and settings in place. |
+| [`faastic_kubernetes_registry_token`](resources/kubernetes_registry_token.md) | A pull login for a cluster's private registry. |
+| [`faastic_kubernetes_kubeconfig`](ephemeral-resources/kubernetes_kubeconfig.md) (ephemeral) | A short-lived kubeconfig for the `kubernetes` and `helm` providers, never stored in the state (Terraform 1.10+). |
 | `faastic_projects`, `faastic_project` (data) | Projects, by id, name or the default one. |
 | `faastic_services`, `faastic_service` (data) | Services of every type, filtered by type, project or labels. |
 | `faastic_zones`, `faastic_zone` (data) | Locations that can be ordered in. |
@@ -47,6 +50,8 @@ managed, but Terraform never destroys them: cancel them in the portal.
 | `faastic_server_credentials` (data) | A server's initial login (sensitive, stored in the state). |
 | `faastic_database_admin_credentials` (data) | The admin login of a database or S3 instance (sensitive, stored in the state). |
 | `faastic_database_connection` (data) | Host, port, ready-made URIs (no secrets) and the CA bundle of a database or S3 instance. |
+| `faastic_kubernetes_options` (data) | Cluster plans with their node size, and the Kubernetes versions. |
+| `faastic_kubernetes_cluster` (data) | An existing cluster: endpoint, CA, version and the versions it can be upgraded to. |
 
 Guide: [Import your existing services](guides/import-existing.md).
 
@@ -83,6 +88,7 @@ needs no area.
 | `faastic_load_balancer_service`, `…_target`, `…_certificate`, `faastic_load_balancer` (data) | `load_balancers` |
 | `faastic_server`, `faastic_server_credentials` (data) | `servers`; creating also needs `billing` |
 | `faastic_domain` | `domains`; creating also needs `billing` |
+| `faastic_kubernetes_*` | `kubernetes`; creating a cluster or adding paid nodes also needs `billing` |
 
 A token limited to projects or services sees only those; a read-only token can plan but not apply.
 
@@ -110,4 +116,6 @@ A token limited to projects or services sees only those; a read-only token can p
 | A load balancer is ordered without a private network; targets use your servers' addresses. | — |
 | Reverse DNS is a request handled by Faastic support. | `reverse_dns_current` shows what is live. |
 | Destroying a `credit` or `postpaid` service needs the platform's immediate termination (`DELETE /services/{id}`, platform PR #131). | — |
-| No hosting or Kubernetes yet. Backups, restores in place and restarts of databases are actions, not settings. | Use the portal, the API or MCP. |
+| A cluster's registry tokens created through Terraform are `pull` tokens; push tokens are created in the portal. | — |
+| Destroying a cluster also deletes its volumes, volume snapshots, dedicated load balancers and its own private network. | Back up with `app_backups` first. |
+| No hosting yet. Backups, restores in place and restarts of databases and clusters are actions, not settings. | Use the portal, the API or MCP. |

@@ -52,6 +52,8 @@ output "ids" {
 | `faastic_database_db` | `<service_uuid>/<database_name>` |
 | `faastic_s3_storage` | `<service_uuid>` |
 | `faastic_load_balancer` | `<service_uuid>` |
+| `faastic_kubernetes_cluster` | `<service_uuid>` |
+| `faastic_kubernetes_registry_token` | `<cluster_uuid>/<token_uuid>` |
 
 ```terraform
 import {

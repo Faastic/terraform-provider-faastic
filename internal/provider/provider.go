@@ -15,6 +15,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
@@ -62,7 +63,10 @@ func registerDataSource(f func() datasource.DataSource) {
 	dataSourceFactories = append(dataSourceFactories, f)
 }
 
-var _ provider.Provider = (*faasticProvider)(nil)
+var (
+	_ provider.Provider                       = (*faasticProvider)(nil)
+	_ provider.ProviderWithEphemeralResources = (*faasticProvider)(nil)
+)
 
 type faasticProvider struct {
 	version string
@@ -218,6 +222,7 @@ func (p *faasticProvider) Configure(ctx context.Context, req provider.ConfigureR
 	pd := newProviderData(c, endpoint, info, pollIntervalFromEnv())
 	resp.ResourceData = pd
 	resp.DataSourceData = pd
+	resp.EphemeralResourceData = pd
 }
 
 func (p *faasticProvider) Resources(_ context.Context) []func() resource.Resource {
@@ -226,6 +231,10 @@ func (p *faasticProvider) Resources(_ context.Context) []func() resource.Resourc
 
 func (p *faasticProvider) DataSources(_ context.Context) []func() datasource.DataSource {
 	return append([]func() datasource.DataSource(nil), dataSourceFactories...)
+}
+
+func (p *faasticProvider) EphemeralResources(_ context.Context) []func() ephemeral.EphemeralResource {
+	return append([]func() ephemeral.EphemeralResource(nil), ephemeralFactories...)
 }
 
 // tokenAnywhereRe finds a Faastic API token inside a longer value.
