@@ -66,6 +66,13 @@ func TestServerOnCredit(t *testing.T) {
 					resource.TestCheckResourceAttr("faastic_server.s", "labels.role", "app"),
 					resource.TestCheckNoResourceAttr("faastic_server.s", "paid_through"),
 					checkCount(m, "POST orders", 1),
+					func(*terraform.State) error {
+						b := m.LastBody("POST orders")
+						if b["productSlug"] != "vps-s2" || b["productId"] != nil {
+							return fmt.Errorf("order named the product as %v / %v, want productSlug vps-s2 only", b["productSlug"], b["productId"])
+						}
+						return nil
+					},
 				),
 			},
 			{
@@ -307,5 +314,38 @@ func TestServerCredentials(t *testing.T) {
 				resource.TestCheckResourceAttr("data.faastic_server_credentials.c", "password", "initial-1"),
 			),
 		}},
+	})
+}
+
+// An API without DELETE /services/{id} (before platform PR #131) must never
+// let a destroy "succeed" while the server keeps running and billing.
+func TestServerDestroyNeedsTerminationRoute(t *testing.T) {
+	m := withMock(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: serverConfig(``)},
+			{
+				PreConfig:   func() { m.SetNoDeleteRoute(true) },
+				Config:      serverConfig(``),
+				Destroy:     true,
+				ExpectError: regexp.MustCompile(`Termination not available`),
+			},
+			{
+				// The server is still in the state; with the route back the final destroy terminates it
+				// (202 terminating, then terminated on the next read).
+				PreConfig: func() { m.SetNoDeleteRoute(false) },
+				Config:    serverConfig(``),
+			},
+		},
+		CheckDestroy: func(*terraform.State) error {
+			if n := m.ServiceCount("vps"); n != 2 {
+				return fmt.Errorf("%d servers left after destroy, want the 2 seeded ones", n)
+			}
+			if m.Count("DELETE services/:id") < 2 {
+				return fmt.Errorf("DELETE requested %d times", m.Count("DELETE services/:id"))
+			}
+			return nil
+		},
 	})
 }

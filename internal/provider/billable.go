@@ -31,16 +31,21 @@ const (
 // createTimeout bounds an order plus its provisioning.
 const createTimeout = 30 * time.Minute
 
-// billingOf maps a subscription's billing mode to the `billing` attribute.
-// A service without a subscription row counts as a subscription: it is
-// never destroyed by Terraform.
-func billingOf(sub *client.Subscription) string {
-	if sub == nil {
-		return billingSubscription
+// billingOf maps a service's billing mode to the `billing` attribute: the
+// service view's billingMode (platform PR #131) when the API sends it, else
+// its subscription's. A service without either counts as a subscription: it
+// is never destroyed by Terraform.
+func billingOf(svc *client.Service, sub *client.Subscription) string {
+	mode := ""
+	if svc != nil {
+		mode = svc.BillingMode
 	}
-	switch sub.BillingMode {
+	if mode == "" && sub != nil {
+		mode = sub.BillingMode
+	}
+	switch mode {
 	case billingCredit, billingPostpaid:
-		return sub.BillingMode
+		return mode
 	}
 	return billingSubscription
 }
@@ -138,25 +143,62 @@ func waitProvisioned(ctx context.Context, pd *providerData, id string) error {
 		})
 }
 
-// terminate ends a credit or post-pay service at once (platform PLAN P4).
+// terminate ends a credit or post-pay service at once (DELETE
+// /services/{id}, platform PR #131) and waits until it is terminated: the
+// API answers 202 "terminating" and the service reaches "terminated"
+// asynchronously. A repeated DELETE is safe (202 again, nothing twice).
 func terminate(ctx context.Context, diags *diag.Diagnostics, pd *providerData, kind, id string) {
-	err := pd.client.TerminateService(ctx, id)
-	if err == nil || client.IsNotFound(err) {
+	t, err := pd.client.TerminateService(ctx, id)
+	if client.IsNotFound(err) {
+		// Either the service is gone, or this API has no DELETE route yet:
+		// tell them apart by reading the service, so an old API never
+		// leaves a running (and billed) service behind a "destroyed" state.
+		if svc, gerr := pd.client.GetService(ctx, id); gerr == nil && svc.Status != "terminated" {
+			diags.AddError("Termination not available", "This Faastic API cannot terminate a service immediately yet "+
+				"(platform PR #131). Cancel it in the portal.")
+		}
 		return
 	}
-	if ae, ok := client.AsAPIError(err); ok {
-		switch {
-		case ae.Code == client.CodeSubscriptionService:
-			diags.AddError("Subscription service cannot be destroyed", ae.Message+"\n\nCancel it in the portal, or remove it from "+
-				"the configuration with a removed block (lifecycle { destroy = false }).")
-			return
-		case ae.Status == http.StatusNotFound || ae.Status == http.StatusMethodNotAllowed:
-			diags.AddError("Termination not available", "This Faastic API cannot terminate a service immediately yet (platform PLAN P4). "+
-				"Cancel it in the portal.")
-			return
+	if err != nil {
+		if ae, ok := client.AsAPIError(err); ok {
+			switch {
+			case ae.HasCode(client.CodeSubscriptionService):
+				diags.AddError("Subscription service cannot be destroyed", ae.Message+"\n\nCancel it in the portal, or remove it from "+
+					"the configuration with a removed block (lifecycle { destroy = false }).")
+				return
+			case ae.HasCode(client.CodeDeleteProtected):
+				diags.AddError("Delete protection is on", fmt.Sprintf("The %s %s has delete protection on. Set delete_protection = false, "+
+					"apply, then destroy.\n\n%s", kind, id, ae.Message))
+				return
+			case ae.HasCode(client.CodeDomainNotDeletable):
+				diags.AddError("Domains are not deleted", ae.Message)
+				return
+			case ae.Status == http.StatusMethodNotAllowed:
+				diags.AddError("Termination not available", "This Faastic API cannot terminate a service immediately yet "+
+					"(platform PR #131). Cancel it in the portal.")
+				return
+			}
 		}
+		addAPIError(diags, "terminate "+kind+" "+id, "", err)
+		return
 	}
-	addAPIError(diags, "terminate "+kind+" "+id, "", err)
+	if t.Status == "terminated" {
+		return
+	}
+	err = pd.client.Poll(ctx, client.PollOptions{Interval: pd.pollInterval, What: kind + " " + id + " to be terminated"},
+		func(ctx context.Context) (bool, string, error) {
+			svc, err := pd.client.GetService(ctx, id)
+			if client.IsNotFound(err) {
+				return true, "gone", nil
+			}
+			if err != nil {
+				return false, "", err
+			}
+			return svc.Status == "terminated", svc.Status, nil
+		})
+	if err != nil {
+		addAPIError(diags, "wait for "+kind+" "+id+" to be terminated", "", err)
+	}
 }
 
 // resolveProduct finds a product of type typ by slug, id or exact name.
@@ -206,4 +248,14 @@ func resolveImage(cat *client.Catalog, ref, zoneID string) (*client.OSTemplate, 
 		return nil, fmt.Errorf("image %q is not available in this location (see data.faastic_images)", ref)
 	}
 	return nil, fmt.Errorf("no image %q (see data.faastic_images)", ref)
+}
+
+// productIDUnlessSlug returns the product id to order with when the catalog
+// has no slug for it; with a slug the order names the product by slug
+// (platform PR #131), which stays valid across catalog re-imports.
+func productIDUnlessSlug(p *client.Product) string {
+	if p.Slug != "" {
+		return ""
+	}
+	return p.ID
 }

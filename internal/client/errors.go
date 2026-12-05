@@ -22,9 +22,11 @@ const (
 	CodeInsufficientCredit = "insufficient_credit"
 	// CodeLimitReached is post-pay's spending limit (credit design step 9).
 	CodeLimitReached = "limit_reached"
-	// CodeSubscriptionService is DELETE /services/{id} on a subscription
-	// service (platform PLAN P4).
+	// Reasons of a 409 on DELETE /services/{id} (platform PR #131): the
+	// envelope's code is "conflict", the reason is error.details.reason.
 	CodeSubscriptionService   = "subscription_service"
+	CodeDeleteProtected       = "delete_protected"
+	CodeDomainNotDeletable    = "domain_not_deletable"
 	CodeIdempotencyInProgress = "idempotency_key_in_progress"
 )
 
@@ -51,6 +53,19 @@ func (e *APIError) Error() string {
 	}
 	b.WriteString(")")
 	return b.String()
+}
+
+// Reason returns error.details.reason: the platform's ConflictError puts
+// the specific cause there and keeps the code "conflict".
+func (e *APIError) Reason() string {
+	r, _ := e.Details["reason"].(string)
+	return r
+}
+
+// HasCode reports whether the answer carries code as its error code or its
+// details.reason.
+func (e *APIError) HasCode(code string) bool {
+	return e.Code == code || e.Reason() == code
 }
 
 // MissingAreas returns error.details.missingAreas of a 403 for a token that

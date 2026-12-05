@@ -55,6 +55,11 @@ type Server struct {
 	certs    map[string]map[string]any
 	// Requests counts requests by "METHOD path-template".
 	Requests map[string]int
+	// bodies keeps the last request body by "METHOD path-template".
+	bodies map[string]map[string]any
+	// NoDeleteRoute answers DELETE /services/{id} with 404 "Route not
+	// found", as an API before platform PR #131.
+	NoDeleteRoute bool
 	// Fail makes the next request matching "METHOD /v1/..." fail with the status.
 	Fail map[string]int
 	// LoseResponse runs the next request matching "METHOD /v1/..." and then
@@ -124,6 +129,11 @@ type apiErr struct {
 func errNotFound(msg string) *apiErr { return &apiErr{status: 404, code: "not_found", msg: msg} }
 func errInvalid(msg string) *apiErr  { return &apiErr{status: 400, code: "validation_error", msg: msg} }
 func errConflict(msg string) *apiErr { return &apiErr{status: 409, code: "conflict", msg: msg} }
+
+// errConflictReason is the platform's ConflictError with details.reason.
+func errConflictReason(reason, msg string) *apiErr {
+	return &apiErr{status: 409, code: "conflict", msg: msg, details: map[string]any{"reason": reason}}
+}
 func write(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -207,6 +217,10 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 	seg := strings.Split(strings.TrimPrefix(p, prefix+"/"), "/")
 	tmpl := method + " " + templateOf(seg)
 	s.Requests[tmpl]++
+	if s.bodies == nil {
+		s.bodies = map[string]map[string]any{}
+	}
+	s.bodies[tmpl] = body
 	switch tmpl {
 	// projects
 	case "GET projects":
@@ -254,7 +268,26 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 	case "GET services/:id":
 		for _, sv := range s.services {
 			if sv["id"] == seg[1] {
-				return 200, sv, nil
+				// A termination completes on the first read after the DELETE.
+				if sv["status"] == "terminating" {
+					if n := s.billing.terminatingPolls[seg[1]]; n > 0 {
+						s.billing.terminatingPolls[seg[1]] = n - 1
+					} else {
+						sv["status"] = "terminated"
+					}
+				}
+				out := map[string]any{}
+				for k, v := range sv {
+					out[k] = v
+				}
+				out["productSlug"], out["billingMode"] = nil, nil
+				if out["productId"] == ProductID {
+					out["productSlug"] = "vps-s2"
+				}
+				if sb := s.subOf(seg[1]); sb != nil {
+					out["billingMode"] = sb["billingMode"]
+				}
+				return 200, out, nil
 			}
 		}
 		return 0, nil, errNotFound("Service not found")
@@ -330,6 +363,22 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 		s.networks[id] = map[string]any{"id": id, "name": name, "cidr": cidr, "vlanTag": 100 + len(s.networks),
 			"createdAt": time.Now().UTC().Format(time.RFC3339), "members": []any{}}
 		return 201, s.networks[id], nil
+	case "GET networks/:id":
+		if n := s.networks[seg[1]]; n != nil {
+			return 200, n, nil
+		}
+		return 0, nil, errNotFound("Network not found")
+	case "PATCH networks/:id":
+		n := s.networks[seg[1]]
+		if n == nil {
+			return 0, nil, errNotFound("Network not found")
+		}
+		name := strings.TrimSpace(str(body, "name"))
+		if name == "" || len(name) > 60 {
+			return 0, nil, errInvalid("Give the network a name (max 60 characters)")
+		}
+		n["name"] = name
+		return 200, n, nil
 	case "DELETE networks/:id":
 		n := s.networks[seg[1]]
 		if n == nil {
@@ -388,6 +437,11 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 		s.fws[id] = map[string]any{"id": id, "name": name, "rules": cleanRules(body["rules"]), "servers": []any{},
 			"createdAt": "2026-12-05T10:00:00.000Z", "updatedAt": "2026-12-05T10:00:00.000Z"}
 		return 201, s.fws[id], nil
+	case "GET firewalls/:id":
+		if f := s.fws[seg[1]]; f != nil {
+			return 200, f, nil
+		}
+		return 0, nil, errNotFound("Firewall not found")
 	case "PUT firewalls/:id":
 		f := s.fws[seg[1]]
 		if f == nil {
@@ -459,6 +513,11 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 		c["country"] = strings.ToUpper(str(c, "country"))
 		s.contacts[id] = c
 		return 201, c, nil
+	case "GET domain-contacts/:id":
+		if c := s.contacts[seg[1]]; c != nil {
+			return 200, c, nil
+		}
+		return 0, nil, errNotFound("Contact not found")
 	case "DELETE domain-contacts/:id":
 		if s.contacts[seg[1]] == nil {
 			return 0, nil, errNotFound("Contact not found")
@@ -616,6 +675,21 @@ func catalog() map[string]any {
 		},
 		"domainPurchasesEnabled": true,
 	}
+}
+
+// LastBody returns the last request body of "METHOD template".
+func (s *Server) LastBody(key string) map[string]any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.bodies[key]
+}
+
+// SetNoDeleteRoute makes DELETE /services/{id} unknown (an API before
+// platform PR #131), or known again.
+func (s *Server) SetNoDeleteRoute(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.NoDeleteRoute = on
 }
 
 // Count returns how often "METHOD template" was requested.
