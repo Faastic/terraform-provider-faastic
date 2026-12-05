@@ -1,0 +1,60 @@
+# Copyright (c) 2026 faastic bv
+# SPDX-License-Identifier: MPL-2.0
+#
+# Adapted from hashicorp/terraform-provider-scaffolding-framework (MPL-2.0).
+#
+# Release workflow: a pushed tag v* on main builds, signs and publishes a
+# GitHub release with GoReleaser (.goreleaser.yml). Both the Terraform
+# Registry and the OpenTofu Registry read that release. Tag only a commit on
+# main whose CHANGELOG.md entry no longer says "(Unreleased)".
+#
+# The two signing secrets GPG_PRIVATE_KEY and PASSPHRASE live in the GitHub
+# Environment "release", which has a required reviewer: a pushed tag alone does
+# not produce a signed release.
+#
+# Actions are pinned by commit SHA; the comment names the tag that SHA was
+# checked against.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+# Creating a release and uploading its assets is a write to the contents.
+permissions:
+  contents: write
+
+jobs:
+  goreleaser:
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # GoReleaser reads earlier tags.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is on main
+        # Only a commit on main is released.
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          # No build cache in the job that signs a release.
+          cache: false
+      - name: Import GPG key
+        uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd # v7.0.0
+        id: import_gpg
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.PASSPHRASE }}
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          args: release --clean
+        env:
+          # GitHub sets GITHUB_TOKEN for every run; the permissions above scope it.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}

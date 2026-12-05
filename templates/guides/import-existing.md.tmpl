@@ -1,0 +1,76 @@
+---
+page_title: "Import your existing services"
+subcategory: ""
+description: |-
+  Bring projects, DNS, networks and firewalls you created in the portal under Terraform.
+---
+
+# Import your existing services
+
+Everything you created in the portal or through the API can be brought under Terraform without changing it.
+
+## 1. Find the ids
+
+The portal shows each object's UUID. With Terraform itself, the data sources find them by name:
+
+```terraform
+data "faastic_dns_zone" "example" {
+  name = "example.com"
+}
+
+data "faastic_firewall" "web" {
+  name = "web"
+}
+
+output "ids" {
+  value = {
+    zone     = data.faastic_dns_zone.example.id
+    firewall = data.faastic_firewall.web.id
+  }
+}
+```
+
+## 2. Declare import blocks
+
+| Type | Import id |
+|---|---|
+| `faastic_project` | `<project_uuid>` |
+| `faastic_dns_zone` | `<zone_uuid>` |
+| `faastic_dns_record` | `<zone_uuid>/<record_uuid>` |
+| `faastic_private_network` | `<network_uuid>` |
+| `faastic_private_network_attachment` | `<network_uuid>/<service_uuid>` |
+| `faastic_firewall` | `<firewall_uuid>` |
+| `faastic_firewall_attachment` | `<firewall_uuid>/<service_uuid>` |
+| `faastic_domain_contact` | `<contact_uuid>` |
+
+```terraform
+import {
+  to = faastic_dns_zone.example
+  id = "<zone_uuid>"
+}
+
+import {
+  to = faastic_dns_record.www
+  id = "<zone_uuid>/<record_uuid>"
+}
+
+import {
+  to = faastic_firewall_attachment.web1
+  id = "<firewall_uuid>/<service_uuid>"
+}
+```
+
+## 3. Generate the configuration
+
+```shell
+terraform plan -generate-config-out=imported.tf
+```
+
+Review `imported.tf`, move the blocks where they belong, and run `terraform plan` until it shows no changes. Then
+`terraform apply` records the objects in the state; nothing is changed on Faastic.
+
+## Subscription services
+
+Servers, domains and other services you pay by subscription will be importable in a later release. Terraform will
+manage their settings but never cancel or remove them: a destroy of a subscription service is refused, and a
+`removed` block with `lifecycle { destroy = false }` stops managing one without touching it.
