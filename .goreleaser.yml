@@ -1,0 +1,52 @@
+# Copyright (c) 2026 faastic bv
+# SPDX-License-Identifier: MPL-2.0
+#
+# Adapted from hashicorp/terraform-provider-scaffolding-framework (MPL-2.0).
+#
+# Builds the release assets both registries read: one zip per platform holding
+# terraform-provider-faastic_v<version>, the manifest, the SHA256SUMS file and
+# its binary detached GPG signature. Run by .github/workflows/release.yml in the
+# public repository when a v* tag is pushed; see https://goreleaser.com.
+version: 2
+project_name: terraform-provider-faastic
+before:
+  hooks:
+    - go mod tidy
+builds:
+  - env:
+      # No CGO: HCP Terraform and most CI systems cannot install C libraries.
+      - CGO_ENABLED=0
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    flags:
+      - -trimpath
+    ldflags:
+      - '-s -w -X main.version={{.Version}}'
+    goos: [freebsd, windows, linux, darwin]
+    goarch: [amd64, '386', arm, arm64, s390x]
+    ignore:
+      - { goos: darwin, goarch: '386' }
+      - { goos: darwin, goarch: s390x }
+      - { goos: freebsd, goarch: s390x }
+      - { goos: windows, goarch: arm }
+      - { goos: windows, goarch: s390x }
+    binary: '{{ .ProjectName }}_v{{ .Version }}'
+archives:
+  - formats: [zip]
+    name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+checksum:
+  extra_files:
+    - glob: 'terraform-registry-manifest.json'
+      name_template: '{{ .ProjectName }}_{{ .Version }}_manifest.json'
+  name_template: '{{ .ProjectName }}_{{ .Version }}_SHA256SUMS'
+  algorithm: sha256
+signs:
+  # A binary (not ASCII-armored) detached signature of the SHA256SUMS file.
+  # --batch: the release workflow is not interactive.
+  - artifacts: checksum
+    args: ["--batch", "--local-user", "{{ .Env.GPG_FINGERPRINT }}", "--output", "${signature}", "--detach-sign", "${artifact}"]
+release:
+  extra_files:
+    - glob: 'terraform-registry-manifest.json'
+      name_template: '{{ .ProjectName }}_{{ .Version }}_manifest.json'
+changelog:
+  disable: true

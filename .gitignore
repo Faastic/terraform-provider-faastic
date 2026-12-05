@@ -1,0 +1,10 @@
+# Copyright (c) 2026 faastic bv
+# SPDX-License-Identifier: MPL-2.0
+dist/
+.bin/
+*.tfstate*
+.terraform/
+.terraform.lock.hcl
+crash.log
+# The binary a plain `go build .` writes.
+/terraform-provider-faastic

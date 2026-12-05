@@ -1,0 +1,839 @@
+{
+  "data_sources": {
+    "faastic_dns_zone": {
+      "attributes": {
+        "dnssec": {
+          "computed": true,
+          "type": "bool"
+        },
+        "domain_service_id": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "name": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "project_id": {
+          "computed": true,
+          "type": "string"
+        }
+      }
+    },
+    "faastic_firewall": {
+      "attributes": {
+        "id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "name": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "rules": {
+          "attributes": {
+            "action": {
+              "computed": true,
+              "type": "string"
+            },
+            "comment": {
+              "computed": true,
+              "type": "string"
+            },
+            "port": {
+              "computed": true,
+              "type": "string"
+            },
+            "protocol": {
+              "computed": true,
+              "type": "string"
+            },
+            "source": {
+              "computed": true,
+              "type": "string"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        },
+        "service_ids": {
+          "computed": true,
+          "type": "set(string)"
+        }
+      }
+    },
+    "faastic_image": {
+      "attributes": {
+        "id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "is_default": {
+          "computed": true,
+          "type": "bool"
+        },
+        "label": {
+          "computed": true,
+          "type": "string"
+        },
+        "os_family": {
+          "computed": true,
+          "type": "string"
+        },
+        "os_name": {
+          "computed": true,
+          "type": "string"
+        },
+        "os_version": {
+          "computed": true,
+          "type": "string"
+        },
+        "slug": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "zone": {
+          "optional": true,
+          "type": "string"
+        },
+        "zone_ids": {
+          "computed": true,
+          "type": "list(string)"
+        }
+      }
+    },
+    "faastic_images": {
+      "attributes": {
+        "images": {
+          "attributes": {
+            "id": {
+              "computed": true,
+              "type": "string"
+            },
+            "is_default": {
+              "computed": true,
+              "type": "bool"
+            },
+            "label": {
+              "computed": true,
+              "type": "string"
+            },
+            "os_family": {
+              "computed": true,
+              "type": "string"
+            },
+            "os_name": {
+              "computed": true,
+              "type": "string"
+            },
+            "os_version": {
+              "computed": true,
+              "type": "string"
+            },
+            "slug": {
+              "computed": true,
+              "type": "string"
+            },
+            "zone_ids": {
+              "computed": true,
+              "type": "list(string)"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        },
+        "zone": {
+          "optional": true,
+          "type": "string"
+        }
+      }
+    },
+    "faastic_private_network": {
+      "attributes": {
+        "cidr": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "members": {
+          "attributes": {
+            "address": {
+              "computed": true,
+              "type": "string"
+            },
+            "nic": {
+              "computed": true,
+              "type": "string"
+            },
+            "service_id": {
+              "computed": true,
+              "type": "string"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        },
+        "name": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "vlan_tag": {
+          "computed": true,
+          "type": "int64"
+        }
+      }
+    },
+    "faastic_product": {
+      "attributes": {
+        "available": {
+          "computed": true,
+          "type": "bool"
+        },
+        "description": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "name": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "prices": {
+          "attributes": {
+            "amount_cents": {
+              "computed": true,
+              "type": "int64"
+            },
+            "currency": {
+              "computed": true,
+              "type": "string"
+            },
+            "period": {
+              "computed": true,
+              "type": "string"
+            },
+            "setup_fee_cents": {
+              "computed": true,
+              "type": "int64"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        },
+        "type": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        }
+      }
+    },
+    "faastic_products": {
+      "attributes": {
+        "products": {
+          "attributes": {
+            "available": {
+              "computed": true,
+              "type": "bool"
+            },
+            "description": {
+              "computed": true,
+              "type": "string"
+            },
+            "id": {
+              "computed": true,
+              "type": "string"
+            },
+            "name": {
+              "computed": true,
+              "type": "string"
+            },
+            "prices": {
+              "attributes": {
+                "amount_cents": {
+                  "computed": true,
+                  "type": "int64"
+                },
+                "currency": {
+                  "computed": true,
+                  "type": "string"
+                },
+                "period": {
+                  "computed": true,
+                  "type": "string"
+                },
+                "setup_fee_cents": {
+                  "computed": true,
+                  "type": "int64"
+                }
+              },
+              "computed": true,
+              "type": "list(object)"
+            },
+            "type": {
+              "computed": true,
+              "type": "string"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        },
+        "type": {
+          "optional": true,
+          "type": "string"
+        }
+      }
+    },
+    "faastic_project": {
+      "attributes": {
+        "default": {
+          "optional": true,
+          "type": "bool"
+        },
+        "id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "is_default": {
+          "computed": true,
+          "type": "bool"
+        },
+        "name": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "slug": {
+          "computed": true,
+          "type": "string"
+        }
+      }
+    },
+    "faastic_projects": {
+      "attributes": {
+        "projects": {
+          "attributes": {
+            "id": {
+              "computed": true,
+              "type": "string"
+            },
+            "is_default": {
+              "computed": true,
+              "type": "bool"
+            },
+            "name": {
+              "computed": true,
+              "type": "string"
+            },
+            "slug": {
+              "computed": true,
+              "type": "string"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        }
+      }
+    },
+    "faastic_service": {
+      "attributes": {
+        "delete_protection": {
+          "computed": true,
+          "type": "bool"
+        },
+        "ending_at": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "required": true,
+          "type": "string"
+        },
+        "label": {
+          "computed": true,
+          "type": "string"
+        },
+        "labels": {
+          "computed": true,
+          "type": "map(string)"
+        },
+        "paid_through": {
+          "computed": true,
+          "type": "string"
+        },
+        "product_id": {
+          "computed": true,
+          "type": "string"
+        },
+        "product_name": {
+          "computed": true,
+          "type": "string"
+        },
+        "project_id": {
+          "computed": true,
+          "type": "string"
+        },
+        "status": {
+          "computed": true,
+          "type": "string"
+        },
+        "type": {
+          "computed": true,
+          "type": "string"
+        }
+      }
+    },
+    "faastic_services": {
+      "attributes": {
+        "labels": {
+          "optional": true,
+          "type": "map(string)"
+        },
+        "project_id": {
+          "optional": true,
+          "type": "string"
+        },
+        "services": {
+          "attributes": {
+            "delete_protection": {
+              "computed": true,
+              "type": "bool"
+            },
+            "ending_at": {
+              "computed": true,
+              "type": "string"
+            },
+            "id": {
+              "computed": true,
+              "type": "string"
+            },
+            "label": {
+              "computed": true,
+              "type": "string"
+            },
+            "labels": {
+              "computed": true,
+              "type": "map(string)"
+            },
+            "paid_through": {
+              "computed": true,
+              "type": "string"
+            },
+            "product_id": {
+              "computed": true,
+              "type": "string"
+            },
+            "product_name": {
+              "computed": true,
+              "type": "string"
+            },
+            "project_id": {
+              "computed": true,
+              "type": "string"
+            },
+            "status": {
+              "computed": true,
+              "type": "string"
+            },
+            "type": {
+              "computed": true,
+              "type": "string"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        },
+        "type": {
+          "optional": true,
+          "type": "string"
+        }
+      }
+    },
+    "faastic_zone": {
+      "attributes": {
+        "city": {
+          "computed": true,
+          "type": "string"
+        },
+        "country_code": {
+          "computed": true,
+          "type": "string"
+        },
+        "description": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "name": {
+          "computed": true,
+          "type": "string"
+        },
+        "slug": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        }
+      }
+    },
+    "faastic_zones": {
+      "attributes": {
+        "zones": {
+          "attributes": {
+            "city": {
+              "computed": true,
+              "type": "string"
+            },
+            "country_code": {
+              "computed": true,
+              "type": "string"
+            },
+            "description": {
+              "computed": true,
+              "type": "string"
+            },
+            "id": {
+              "computed": true,
+              "type": "string"
+            },
+            "name": {
+              "computed": true,
+              "type": "string"
+            },
+            "slug": {
+              "computed": true,
+              "type": "string"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        }
+      }
+    }
+  },
+  "format": "faastic.provider-schema.v1",
+  "provider": {
+    "attributes": {
+      "endpoint": {
+        "optional": true,
+        "type": "string"
+      },
+      "max_retries": {
+        "optional": true,
+        "type": "int64"
+      },
+      "organization_id": {
+        "optional": true,
+        "type": "string"
+      },
+      "token": {
+        "optional": true,
+        "sensitive": true,
+        "type": "string"
+      }
+    },
+    "source": "faastic/faastic"
+  },
+  "resources": {
+    "faastic_dns_record": {
+      "attributes": {
+        "content": {
+          "required": true,
+          "type": "string"
+        },
+        "fqdn": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "priority": {
+          "optional": true,
+          "type": "int64"
+        },
+        "ttl": {
+          "computed": true,
+          "optional": true,
+          "type": "int64"
+        },
+        "type": {
+          "required": true,
+          "type": "string"
+        },
+        "zone_id": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<zone_uuid>/<record_uuid>"
+      ]
+    },
+    "faastic_dns_zone": {
+      "attributes": {
+        "delegated": {
+          "computed": true,
+          "type": "bool"
+        },
+        "dnssec": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "domain_service_id": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "point_nameservers": {
+          "optional": true,
+          "type": "bool"
+        },
+        "project_id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<zone_uuid>"
+      ]
+    },
+    "faastic_domain_contact": {
+      "attributes": {
+        "city": {
+          "required": true,
+          "type": "string"
+        },
+        "company_name": {
+          "optional": true,
+          "type": "string"
+        },
+        "country": {
+          "required": true,
+          "type": "string"
+        },
+        "email": {
+          "required": true,
+          "type": "string"
+        },
+        "first_name": {
+          "required": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "label": {
+          "optional": true,
+          "type": "string"
+        },
+        "last_name": {
+          "required": true,
+          "type": "string"
+        },
+        "number": {
+          "optional": true,
+          "type": "string"
+        },
+        "phone": {
+          "required": true,
+          "type": "string"
+        },
+        "street": {
+          "required": true,
+          "type": "string"
+        },
+        "zipcode": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<contact_uuid>"
+      ]
+    },
+    "faastic_firewall": {
+      "attributes": {
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "rules": {
+          "attributes": {
+            "action": {
+              "required": true,
+              "type": "string"
+            },
+            "comment": {
+              "optional": true,
+              "type": "string"
+            },
+            "port": {
+              "optional": true,
+              "type": "string"
+            },
+            "protocol": {
+              "optional": true,
+              "type": "string"
+            },
+            "source": {
+              "optional": true,
+              "type": "string"
+            }
+          },
+          "optional": true,
+          "type": "list(object)"
+        },
+        "service_ids": {
+          "computed": true,
+          "type": "set(string)"
+        }
+      },
+      "import_id_forms": [
+        "<firewall_uuid>"
+      ]
+    },
+    "faastic_firewall_attachment": {
+      "attributes": {
+        "firewall_id": {
+          "required": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "last_error": {
+          "computed": true,
+          "type": "string"
+        },
+        "last_synced_at": {
+          "computed": true,
+          "type": "string"
+        },
+        "service_id": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<firewall_uuid>/<service_uuid>"
+      ]
+    },
+    "faastic_private_network": {
+      "attributes": {
+        "cidr": {
+          "required": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "vlan_tag": {
+          "computed": true,
+          "type": "int64"
+        }
+      },
+      "import_id_forms": [
+        "<network_uuid>"
+      ]
+    },
+    "faastic_private_network_attachment": {
+      "attributes": {
+        "address": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "network_id": {
+          "required": true,
+          "type": "string"
+        },
+        "nic": {
+          "computed": true,
+          "type": "string"
+        },
+        "service_id": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<network_uuid>/<service_uuid>"
+      ]
+    },
+    "faastic_project": {
+      "attributes": {
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "is_default": {
+          "computed": true,
+          "type": "bool"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "slug": {
+          "computed": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<project_uuid>"
+      ]
+    }
+  }
+}

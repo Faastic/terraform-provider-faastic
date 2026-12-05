@@ -1,0 +1,12 @@
+version: "2"
+
+# govet's shadow analyzer is intentionally NOT enabled: it flags the
+# idiomatic `if err := f(); err != nil` pattern on every function with a
+# prior err in scope, and caught zero real bugs before being removed.
+linters:
+  default: standard
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

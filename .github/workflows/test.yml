@@ -1,0 +1,87 @@
+# Copyright (c) 2026 faastic bv
+# SPDX-License-Identifier: MPL-2.0
+#
+# Adapted from hashicorp/terraform-provider-scaffolding-framework (MPL-2.0).
+#
+# Tests. Actions are pinned by commit SHA; the comment names the tag that SHA
+# was checked against. The unit job runs the provider against the in-memory
+# mock API (internal/mockapi) with the pinned OpenTofu of the GNUmakefile:
+# resources, data sources, imports and every file in examples/. Nothing
+# reaches a real Faastic API.
+name: Tests
+
+on:
+  pull_request:
+    paths-ignore:
+      - 'README.md'
+      - 'design/**'
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
+      - 'design/**'
+  workflow_dispatch:
+
+# Testing only reads the repository contents.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+      - run: go mod download
+      - run: go build ./...
+      - name: Run linters
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.12.2
+
+  unit:
+    name: Unit tests (mock API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+      - run: go mod download
+      # Downloads the pinned OpenTofu (SHA-256 checked) and runs every test.
+      - run: make test
+
+  generate:
+    name: Generated docs are current
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+      - run: make tofu
+      - run: make generate TERRAFORM=.bin/tofu-1.13.11/tofu
+      - name: git diff
+        run: |
+          if ! git diff --compact-summary --exit-code || [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            echo
+            echo "docs/ differs from what 'make generate' writes. Run 'make generate' and commit the result."
+            exit 1
+          fi
