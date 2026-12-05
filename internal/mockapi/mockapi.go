@@ -53,6 +53,7 @@ type Server struct {
 	contacts map[string]map[string]any
 	lbs      map[string]*lbState
 	data     map[string]*dataInst
+	k8s      map[string]*k8sCluster
 	certs    map[string]map[string]any
 	// Requests counts requests by "METHOD path-template".
 	Requests map[string]int
@@ -89,6 +90,7 @@ func New() *Server {
 		lbs:          map[string]*lbState{LoadBalancerID: {algorithm: "round_robin", ipv4: "203.0.113.10"}},
 		certs:        map[string]map[string]any{},
 		data:         map[string]*dataInst{},
+		k8s:          map[string]*k8sCluster{},
 		billing:      newBillingState(),
 		LoseResponse: map[string]bool{},
 		Requests:     map[string]int{},
@@ -163,7 +165,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		body = map[string]any{}
 	}
 	idemKey := r.Header.Get("Idempotency-Key")
-	ordering := r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/orders") || strings.HasSuffix(r.URL.Path, "/domains/order"))
+	ordering := r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/orders") || strings.HasSuffix(r.URL.Path, "/domains/order") ||
+		strings.HasSuffix(r.URL.Path, "/cart/checkout"))
 	if ordering && idemKey != "" {
 		if prev, ok := s.billing.idem[idemKey]; ok {
 			if prev.hash != hashBody(r.URL.Path, body) {
@@ -538,6 +541,9 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 	if st, out, e, ok := s.routeLB(tmpl, seg, body); ok {
 		return st, out, e
 	}
+	if st, out, e, ok := s.routeK8s(tmpl, seg, body); ok {
+		return st, out, e
+	}
 	return 0, nil, errNotFound("Route not found")
 }
 
@@ -681,6 +687,7 @@ func catalog() map[string]any {
 			map[string]any{"id": ProductLBID, "slug": "lb-s1", "type": "load_balancer", "name": "LB S1",
 				"availability": map[string]any{"available": true, "unlimited": true},
 				"prices":       []any{map[string]any{"period": "monthly", "amountCents": 1000, "setupFeeCents": 0, "currency": "EUR"}}},
+			k8sProduct(),
 			map[string]any{"id": "0b6c1a2e-0000-4000-8000-0000000000d2", "type": "domain", "name": ".be domain",
 				"availability": map[string]any{"available": true, "unlimited": true},
 				"prices":       []any{map[string]any{"period": "annual", "amountCents": 900, "setupFeeCents": 0, "currency": "EUR"}}},

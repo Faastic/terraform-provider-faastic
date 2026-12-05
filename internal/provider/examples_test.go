@@ -34,6 +34,20 @@ var exampleSeeds = map[string]func(ctx context.Context, c *client.Client) error{
 		_, err := c.CreateFirewall(ctx, "web", nil)
 		return err
 	},
+	"faastic_kubernetes_cluster": func(ctx context.Context, c *client.Client) error {
+		res, err := c.CartCheckout(ctx, client.NewIdempotencyKey(), client.CartCheckoutInput{AcceptTerms: true, PayWith: "credit",
+			Items: []client.CartItem{{Kind: "service", ProductSlug: "k8s-s", Period: "monthly", ZoneID: mockapi.ZoneID,
+				Kubernetes: &client.K8sOrderInput{Name: "apps"}}}})
+		if err != nil {
+			return err
+		}
+		for i := 0; i < 3; i++ { // the mock activates the service on its second status read
+			if _, err := c.GetServiceStatus(ctx, res.Services[0].ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	},
 }
 
 // TestExamples applies every resource example and reads every data source
