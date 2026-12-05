@@ -9,7 +9,6 @@ package client
 import (
 	"context"
 	"net/http"
-	"strings"
 )
 
 // ---------------------------------------------------------------------------
@@ -99,10 +98,14 @@ type ServiceProtection struct {
 
 // Service is a service as GET /services returns it.
 type Service struct {
-	ID          string            `json:"id"`
-	Type        string            `json:"type"`
-	Status      string            `json:"status"`
-	ProductID   string            `json:"productId"`
+	ID          string `json:"id"`
+	Type        string `json:"type"`
+	Status      string `json:"status"`
+	ProductID   string `json:"productId"`
+	ProductSlug string `json:"productSlug"` // platform PR #131
+	// BillingMode: credit | postpaid | manual | auto (invoices); "" on an
+	// API before platform PR #131.
+	BillingMode string            `json:"billingMode"`
 	Label       string            `json:"label"`
 	ProductName string            `json:"productName"`
 	EndingAt    string            `json:"endingAt"`
@@ -345,18 +348,22 @@ func (c *Client) ListNetworks(ctx context.Context) ([]PrivateNetwork, error) {
 	return out, c.Do(ctx, http.MethodGet, c.orgPath("networks"), nil, nil, &out)
 }
 
-// GetNetwork filters the list (the API has no single-network read, PLAN P7).
+// GetNetwork is GET /networks/{id} (platform PR #131).
 func (c *Client) GetNetwork(ctx context.Context, id string) (*PrivateNetwork, error) {
-	nets, err := c.ListNetworks(ctx)
-	if err != nil {
+	var out PrivateNetwork
+	if err := c.Do(ctx, http.MethodGet, c.orgPath("networks", id), nil, nil, &out); err != nil {
 		return nil, err
 	}
-	for i := range nets {
-		if strings.EqualFold(nets[i].ID, id) {
-			return &nets[i], nil
-		}
+	return &out, nil
+}
+
+// RenameNetwork is PATCH /networks/{id}: only the name changes.
+func (c *Client) RenameNetwork(ctx context.Context, id, name string) (*PrivateNetwork, error) {
+	var out PrivateNetwork
+	if err := c.Do(ctx, http.MethodPatch, c.orgPath("networks", id), nil, map[string]string{"name": name}, &out); err != nil {
+		return nil, err
 	}
-	return nil, notFound(http.MethodGet, c.orgPath("networks", id), c.endpoint, "Network not found")
+	return &out, nil
 }
 
 func (c *Client) CreateNetwork(ctx context.Context, name, cidr string) (*PrivateNetwork, error) {
@@ -421,18 +428,13 @@ func (c *Client) ListFirewalls(ctx context.Context) ([]Firewall, error) {
 	return out, c.Do(ctx, http.MethodGet, c.orgPath("firewalls"), nil, nil, &out)
 }
 
-// GetFirewall filters the list (the API has no single-template read, PLAN P7).
+// GetFirewall is GET /firewalls/{id} (platform PR #131).
 func (c *Client) GetFirewall(ctx context.Context, id string) (*Firewall, error) {
-	fws, err := c.ListFirewalls(ctx)
-	if err != nil {
+	var out Firewall
+	if err := c.Do(ctx, http.MethodGet, c.orgPath("firewalls", id), nil, nil, &out); err != nil {
 		return nil, err
 	}
-	for i := range fws {
-		if strings.EqualFold(fws[i].ID, id) {
-			return &fws[i], nil
-		}
-	}
-	return nil, notFound(http.MethodGet, c.orgPath("firewalls", id), c.endpoint, "Firewall not found")
+	return &out, nil
 }
 
 func (c *Client) CreateFirewall(ctx context.Context, name string, rules []FirewallRule) (*Firewall, error) {
@@ -502,18 +504,13 @@ func (c *Client) ListDomainContacts(ctx context.Context) ([]DomainContact, error
 	return out, c.Do(ctx, http.MethodGet, c.orgPath("domain-contacts"), nil, nil, &out)
 }
 
-// GetDomainContact filters the list (the API has no single-contact read).
+// GetDomainContact is GET /domain-contacts/{id} (platform PR #131).
 func (c *Client) GetDomainContact(ctx context.Context, id string) (*DomainContact, error) {
-	all, err := c.ListDomainContacts(ctx)
-	if err != nil {
+	var out DomainContact
+	if err := c.Do(ctx, http.MethodGet, c.orgPath("domain-contacts", id), nil, nil, &out); err != nil {
 		return nil, err
 	}
-	for i := range all {
-		if strings.EqualFold(all[i].ID, id) {
-			return &all[i], nil
-		}
-	}
-	return nil, notFound(http.MethodGet, c.orgPath("domain-contacts", id), c.endpoint, "Contact not found")
+	return &out, nil
 }
 
 func (c *Client) CreateDomainContact(ctx context.Context, in DomainContact) (*DomainContact, error) {

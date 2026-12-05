@@ -257,10 +257,23 @@ resource "faastic_private_network_attachment" "web" {
 				},
 			},
 			{
+				// A rename is in place (PATCH /networks/{id}, platform PR #131).
 				Config: `
 resource "faastic_private_network" "n" {
   name = "backend-2"
   cidr = "10.20.0.0/24"
+}`,
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction("faastic_private_network.n", plancheck.ResourceActionUpdate),
+				}},
+				Check: resource.TestCheckResourceAttr("faastic_private_network.n", "name", "backend-2"),
+			},
+			{
+				// A new range replaces it.
+				Config: `
+resource "faastic_private_network" "n" {
+  name = "backend-2"
+  cidr = "10.30.0.0/24"
 }`,
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction("faastic_private_network.n", plancheck.ResourceActionDestroyBeforeCreate),

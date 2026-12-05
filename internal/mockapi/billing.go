@@ -39,12 +39,14 @@ type domainState struct {
 }
 
 type billingState struct {
-	idem          map[string]idemEntry
-	subs          []map[string]any
-	vms           map[string]*vmState
-	domains       map[string]*domainState
-	pendingPolls  map[string]int
-	balanceMicros int64
+	idem         map[string]idemEntry
+	subs         []map[string]any
+	vms          map[string]*vmState
+	domains      map[string]*domainState
+	pendingPolls map[string]int
+	// terminatingPolls: reads of a terminating service before it is terminated.
+	terminatingPolls map[string]int
+	balanceMicros    int64
 	// postpaid is the organization's mode (credit design step 9).
 	postpaid             bool
 	postpaidLimitReached bool
@@ -54,7 +56,7 @@ type billingState struct {
 func newBillingState() billingState {
 	b := billingState{
 		idem: map[string]idemEntry{}, vms: map[string]*vmState{}, domains: map[string]*domainState{},
-		pendingPolls: map[string]int{}, balanceMicros: 100_000_000,
+		pendingPolls: map[string]int{}, terminatingPolls: map[string]int{}, balanceMicros: 100_000_000,
 	}
 	for _, id := range []string{ServerID, Server2ID, DomainServiceID, LoadBalancerID} {
 		b.subs = append(b.subs, sub(id, "manual"))
@@ -208,7 +210,8 @@ func (s *Server) routeBilling(tmpl string, seg []string, body map[string]any) (i
 		}
 		var product map[string]any
 		for _, p := range catalog()["products"].([]any) {
-			if pm := p.(map[string]any); pm["id"] == str(body, "productId") {
+			if pm := p.(map[string]any); (str(body, "productId") != "" && pm["id"] == str(body, "productId")) ||
+				(str(body, "productSlug") != "" && pm["slug"] == str(body, "productSlug")) {
 				product = pm
 			}
 		}
@@ -281,17 +284,33 @@ func (s *Server) routeBilling(tmpl string, seg []string, body map[string]any) (i
 		if e != nil {
 			return done(0, nil, e)
 		}
-		sb := s.subOf(str(sv, "id"))
-		if sb == nil || (sb["billingMode"] != "credit" && sb["billingMode"] != "postpaid") {
-			return done(0, nil, &apiErr{status: 409, code: "subscription_service",
-				msg: "This service is on a subscription; cancel it in the portal (it ends at the end of the paid period)"})
+		// Platform PR #131: 202 terminating (also when repeated), 200 once
+		// terminated; 409 conflict with details.reason.
+		if s.NoDeleteRoute {
+			return done(0, nil, errNotFound("Route not found"))
+		}
+		id := str(sv, "id")
+		switch sv["status"] {
+		case "terminated":
+			return done(200, map[string]any{"id": id, "status": "terminated"}, nil)
+		case "terminating":
+			return done(202, map[string]any{"id": id, "status": "terminating"}, nil)
+		}
+		if sv["type"] == "domain" {
+			return done(0, nil, errConflictReason("domain_not_deletable", "Domains aren't deleted at the registry - turn auto-renew off and let it expire"))
 		}
 		if sv["protection"].(map[string]any)["delete"] == true {
-			return done(0, nil, &apiErr{status: 409, code: "protected", msg: "Delete protection is on for this service"})
+			return done(0, nil, errConflictReason("delete_protected", "This service has delete protection on - turn it off first"))
 		}
-		sv["status"] = "terminated"
-		sb["status"] = "ended"
-		return done(200, map[string]any{"id": sv["id"], "status": "terminated"}, nil)
+		sb := s.subOf(id)
+		if sb == nil || (sb["billingMode"] != "credit" && sb["billingMode"] != "postpaid") {
+			return done(0, nil, errConflictReason("subscription_service",
+				"This service is a subscription paid by invoice - cancel it in the portal; it ends at the end of the paid period"))
+		}
+		sv["status"] = "terminating"
+		sb["status"] = "cancelled"
+		s.billing.terminatingPolls[id] = 1
+		return done(202, map[string]any{"id": id, "status": "terminating"}, nil)
 	case "PATCH services/:id/protection":
 		sv, e := svcOr404()
 		if e != nil {

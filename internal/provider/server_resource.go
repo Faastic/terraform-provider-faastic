@@ -239,7 +239,7 @@ func (r *serverResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 	order, err := r.pd.client.Order(ctx, client.NewIdempotencyKey(), client.OrderInput{
 		AcceptTerms: true, PayWith: plan.Billing.ValueString(), ProjectID: plan.ProjectID.ValueString(),
-		ProductID: product.ID, Period: "monthly", OSTemplateID: image.ID, ZoneID: zone.ID,
+		ProductID: productIDUnlessSlug(product), ProductSlug: product.Slug, Period: "monthly", OSTemplateID: image.ID, ZoneID: zone.ID,
 		Label: plan.Name.ValueString(), SSHKey: strings.Join(keys, "\n"),
 	})
 	if err != nil {
@@ -415,12 +415,12 @@ func (r *serverResource) read(ctx context.Context, diags interface{ AddError(str
 	}
 	m.Name = types.StringValue(svc.Label)
 	m.Status = types.StringValue(svc.Status)
-	m.Billing = types.StringValue(billingOf(sub))
+	m.Billing = types.StringValue(billingOf(svc, sub))
 	m.Labels = stringMapValue(svc.Labels)
 	m.DeleteProtection = types.BoolValue(svc.Protection.Delete)
 	m.RebuildProtection = types.BoolValue(svc.Protection.Rebuild)
 	m.PaidThrough, m.CancelAtPeriodEnd = types.StringNull(), types.BoolNull()
-	if sub != nil && billingOf(sub) == billingSubscription {
+	if sub != nil && billingOf(svc, sub) == billingSubscription {
 		m.PaidThrough = stringOrNull(firstNonEmpty(sub.PaidThrough, svc.PaidThrough))
 		m.CancelAtPeriodEnd = types.BoolValue(sub.CancelAtPeriodEnd)
 	}

@@ -16,10 +16,12 @@ import (
 
 // OrderInput is the body of POST /orders.
 type OrderInput struct {
-	AcceptTerms  bool   `json:"acceptTerms"`
-	PayWith      string `json:"payWith"` // credit | postpaid
-	ProjectID    string `json:"projectId"`
-	ProductID    string `json:"productId"`
+	AcceptTerms bool   `json:"acceptTerms"`
+	PayWith     string `json:"payWith"` // credit | postpaid
+	ProjectID   string `json:"projectId"`
+	// Exactly one of ProductID and ProductSlug (platform PR #131).
+	ProductID    string `json:"productId,omitempty"`
+	ProductSlug  string `json:"productSlug,omitempty"`
 	Period       string `json:"period"`
 	OSTemplateID string `json:"osTemplateId,omitempty"`
 	ZoneID       string `json:"zoneId,omitempty"`
@@ -132,11 +134,22 @@ func (c *Client) SubscriptionOf(ctx context.Context, serviceID string) (*Subscri
 	return best, nil
 }
 
+// Termination is the answer of DELETE /services/{id}.
+type Termination struct {
+	ID     string `json:"id"`
+	Status string `json:"status"` // terminating | terminated
+}
+
 // TerminateService ends a service paid from credit or post-pay at once
-// (DELETE /services/{id}, platform PLAN P4). A subscription service answers
-// 409 subscription_service.
-func (c *Client) TerminateService(ctx context.Context, id string) error {
-	return c.Do(ctx, http.MethodDelete, c.orgPath("services", id), nil, nil, nil)
+// (DELETE /services/{id}, platform PR #131). It answers 202 "terminating"
+// (repeated calls too) and 200 "terminated" once done; a 409 carries the
+// reason subscription_service, delete_protected or domain_not_deletable.
+func (c *Client) TerminateService(ctx context.Context, id string) (*Termination, error) {
+	var out Termination
+	if err := c.Do(ctx, http.MethodDelete, c.orgPath("services", id), nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // SetProtection is PATCH /services/{id}/protection.

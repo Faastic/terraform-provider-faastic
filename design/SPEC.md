@@ -89,6 +89,10 @@ Every billable resource has:
 **Destroy semantics**
 
 - `credit` / `postpaid`: the service is terminated now; hourly billing stops. Data is deleted.
+  `DELETE /services/{id}` answers `202 terminating`; the provider polls `GET /services/{id}` until
+  `terminated` (within the delete timeout). A repeated DELETE is safe. `409 conflict` is mapped by
+  `details.reason`: `subscription_service`, `delete_protected`, `domain_not_deletable`. An API without
+  the route (before platform PR #131) fails the destroy instead of dropping a running service from state.
 - `subscription`: **refused.** The plan fails with "<name> is a subscription service paid until
   <date>; cancel it in the portal". To stop managing it without cancelling, use a `removed` block
   with `lifecycle { destroy = false }` (Terraform ≥ 1.7) or `terraform state rm`. Once cancelled in the
@@ -110,7 +114,7 @@ Legend: **$** billable (credit create, subscription import), **·** free.
 | `faastic_project` | · | `/projects` CRUD | `name`, `description`. Every service lives in a project. |
 | `faastic_dns_zone` | · | `/dns/zones` create/get/delete | `name`, `project_id`; computed `nameservers`, `dnssec` (enable via `dnssec = true`). |
 | `faastic_dns_record` | · | `/dns/zones/{id}/records` CRUD | `zone_id`, `name`, `type`, `content`, `ttl`, `priority`. Import `zone_id/record_id`. |
-| `faastic_private_network` | · | `/networks` create/list/delete | `name`, `cidr`, `zone`. Rename needs P7. |
+| `faastic_private_network` | · | `/networks` create/get/rename/delete | `name` (renamed in place, `PATCH /networks/{nid}`), `cidr` (replaces), `zone`. |
 | `faastic_private_network_attachment` | · | `/networks/{nid}/attach`, `/detach` | `network_id`, `service_id`, optional `address`; computed `nic`. |
 | `faastic_firewall` | · | `/firewalls` CRUD | `name`, `rule { action, protocol, port, source, comment }` (ordered list). |
 | `faastic_firewall_attachment` | · | `/firewalls/{fid}/apply`, `/remove` | `firewall_id`, `service_id`. Computed `last_synced_at`, `last_error`. |
@@ -126,7 +130,7 @@ Legend: **$** billable (credit create, subscription import), **·** free.
 | `product` | required | Slug, id or exact name. A change to another plan is refused at plan time: `change-plan` refuses credit services and needs a checkout for subscription upgrades (P13); `/resize` only resizes within the plan. |
 | `zone` | required, replace | Slug. |
 | `image` | required | OS image slug. Change replaces the server (`/reinstall` keeps the same image). Recorded, not compared, after an import. |
-| `name` | required | Label and host name. Rename refused at plan time until P7. |
+| `name` | required | Label and host name. Rename refused at plan time until P17. |
 | `ssh_keys` | list of strings | Public keys; `PUT /services/{id}/ssh-keys`. |
 | `power_state` | `running` / `stopped`, default `running` | `/services/{id}/power`. Stopped is billed at 20% of the hourly price. |
 | `ipv6` | bool | `/services/{id}/ipv6`. |

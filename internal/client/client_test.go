@@ -183,8 +183,11 @@ func TestNonJSONError(t *testing.T) {
 	}
 }
 
-func TestListLookupsReturnNotFound(t *testing.T) {
-	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`[]`)) })
+func TestSingleReadsReturnNotFound(t *testing.T) {
+	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(404)
+		_, _ = w.Write([]byte(`{"error":{"code":"not_found","message":"Not found"}}`))
+	})
 	ctx := context.Background()
 	if _, err := c.GetNetwork(ctx, "n"); !IsNotFound(err) {
 		t.Fatal(err)

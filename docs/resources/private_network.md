@@ -4,14 +4,14 @@ page_title: "faastic_private_network Resource - faastic"
 subcategory: ""
 description: |-
   A private network (VLAN) between servers and managed databases of the organization. Free.
-  The platform picks the location; a service can only join a network in its own location. The API cannot rename a network or change its range: a change of name or cidr replaces it, which needs every attachment removed first. Destroying a network that still has members fails.
+  The platform picks the location; a service can only join a network in its own location. Renaming is done in place; the range cannot change: a change of cidr replaces the network, which needs every attachment removed first. Destroying a network that still has members fails.
 ---
 
 # faastic_private_network (Resource)
 
 A private network (VLAN) between servers and managed databases of the organization. Free.
 
-The platform picks the location; a service can only join a network in its own location. The API cannot rename a network or change its range: a change of `name` or `cidr` replaces it, which needs every attachment removed first. Destroying a network that still has members fails.
+The platform picks the location; a service can only join a network in its own location. Renaming is done in place; the range cannot change: a change of `cidr` replaces the network, which needs every attachment removed first. Destroying a network that still has members fails.
 
 ## Example Usage
 

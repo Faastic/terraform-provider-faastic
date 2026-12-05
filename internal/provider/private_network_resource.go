@@ -50,8 +50,8 @@ func (r *privateNetworkResource) Metadata(_ context.Context, req resource.Metada
 func (r *privateNetworkResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A private network (VLAN) between servers and managed databases of the organization. Free.\n\n" +
-			"The platform picks the location; a service can only join a network in its own location. The API cannot " +
-			"rename a network or change its range: a change of `name` or `cidr` replaces it, which needs every " +
+			"The platform picks the location; a service can only join a network in its own location. Renaming is done " +
+			"in place; the range cannot change: a change of `cidr` replaces the network, which needs every " +
 			"attachment removed first. Destroying a network that still has members fails.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -60,8 +60,7 @@ func (r *privateNetworkResource) Schema(_ context.Context, _ resource.SchemaRequ
 			},
 			"name": schema.StringAttribute{
 				Required: true, MarkdownDescription: "Name, at most 60 characters. Changing it replaces the network.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-				Validators:    []validator.String{stringvalidator.LengthBetween(1, 60), noSurroundingSpace()},
+				Validators: []validator.String{stringvalidator.LengthBetween(1, 60), noSurroundingSpace()},
 			},
 			"cidr": schema.StringAttribute{
 				Required: true,
@@ -121,9 +120,21 @@ func (r *privateNetworkResource) Read(ctx context.Context, req resource.ReadRequ
 	resp.Diagnostics.Append(resp.State.Set(ctx, networkToModel(n))...)
 }
 
-// Update is never called: every argument replaces the network.
-func (r *privateNetworkResource) Update(_ context.Context, _ resource.UpdateRequest, resp *resource.UpdateResponse) {
-	resp.Diagnostics.AddError("Update not supported", "A private network cannot be changed in place. This is a bug in the provider.")
+// Update renames the network (PATCH /networks/{id}, platform PR #131);
+// every other argument replaces it.
+func (r *privateNetworkResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan, st privateNetworkModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &st)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	n, err := r.pd.client.RenameNetwork(ctx, st.ID.ValueString(), plan.Name.ValueString())
+	if err != nil {
+		addAPIError(&resp.Diagnostics, "rename private network "+st.Name.ValueString(), "faastic_private_network", err)
+		return
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, networkToModel(n))...)
 }
 
 func (r *privateNetworkResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

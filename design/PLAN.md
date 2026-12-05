@@ -12,10 +12,10 @@ Credit steps refer to `docs/billing/prepaid-credit.md` (platform PR #127 is step
 | P1 | **Order on credit**: `payWith: "credit"` on `/orders`, `/hosting/order`, `/domains/order` and **cart checkout** (Kubernetes orders only through the cart); `402 insufficient_credit` with the shortfall; provisioning starts at once. | Creating any billable resource | Credit step 2 |
 | P2 | **Idempotency-Key** on every ordering route (same key → same result, no second order). | Safe retries | Credit step 2 |
 | P3 | **Hourly billing from credit**, including **add-ons**: Kubernetes nodes above the plan, volumes and volume snapshots per GB (PR #110 bills these as subscription add-ons today), extra IPs, storage. Same rule as services: monthly price ÷ 730 per hour, capped at the monthly price per calendar month. Stopped server = 20%. | Credit-paid services | Credit step 3 (scope widened by PR #110) |
-| P4 | **Immediate termination** of a credit service by the customer: `DELETE /services/{id}` (today customers can only cancel at period end; immediate is admin-only). For Kubernetes with `deleteVolumes` / `deleteExtraLoadBalancers`. Refused for subscription services (`409`, the portal cancels those). | Destroy on credit | New |
+| P4 | **Immediate termination** of a credit service by the customer: `DELETE /services/{id}` (today customers can only cancel at period end; immediate is admin-only). For Kubernetes with `deleteVolumes` / `deleteExtraLoadBalancers`. Refused for subscription services (`409`, the portal cancels those). | Destroy on credit | **Done in platform PR #131** (202 `terminating` → `terminated`; `409 conflict` with `details.reason` `subscription_service` / `delete_protected` / `domain_not_deletable`). Kubernetes `deleteVolumes` / `deleteExtraLoadBalancers` still open: see P16. |
 | P5 | **Token area for spending credit** + optional per-token spending limit. | Least-privilege Terraform tokens | Credit step 7 |
-| P6 | **Product slugs** (zones and OS images have them; products don't). Unique per brand, stable across renames. | `product = "vps-s2"` | New, small |
-| P7 | **Update/read gaps**: rename a private network (`PATCH /networks/{nid}`), rename a service (`name`/host name), `GET` by id for networks and firewall templates (today list-only; the provider can filter, so optional). | Clean in-place updates | New, small |
+| P6 | **Product slugs** (zones and OS images have them; products don't). Unique per brand, stable across renames. | `product = "vps-s2"` | **Done in platform PR #131** (catalog `slug`, `productSlug` on orders and service views). |
+| P7 | **Update/read gaps**: rename a private network (`PATCH /networks/{nid}`), rename a service (`name`/host name), `GET` by id for networks and firewall templates (today list-only; the provider can filter, so optional). | Clean in-place updates | **Mostly done in platform PR #131**: `GET`/`PATCH /networks/{nid}`, `GET /firewalls/{fid}`, `GET /domain-contacts/{id}`. Still open: renaming a service (P17). |
 | P8 | **Kubernetes settings after create**: `PATCH` for add-ons (ingress, cert-manager), maintenance window, auto-upgrade (in PR #110's spec, not in its as-built routes). | `addons` updatable in place | PR #110 follow-up |
 | P9 | **Billing switch** credit ↔ subscription per service (`PATCH /subscriptions/{id}/billing-mode` with `credit`). | Changing `billing` in place | Credit "switching" |
 | P10 | **`GET /credit`**: balance, hourly burn rate, days left. | `faastic_organization` data source, plan warnings | Credit step 7 |
@@ -24,6 +24,8 @@ Credit steps refer to `docs/billing/prepaid-credit.md` (platform PR #127 is step
 | P13 | **Plan change on credit**: `change-plan` refuses `billingMode = credit` ("not available yet"); on a subscription an upgrade needs a checkout. | `faastic_server.product` in place | Credit follow-up |
 | P14 | **Reverse DNS API**: `POST /services/{id}/rdns` opens a support ticket; a direct, idempotent PTR update would make `reverse_dns` converge. | `reverse_dns` | New, small |
 | P15 | **`PUT /domains/{id}/autorenew` on a credit domain** writes `billingMode = manual/auto` over `credit` (PR #128): it must refuse, or keep credit. The provider never calls it for credit domains. | Correct renewals of credit domains | Bug in PR #128 |
+| P16 | **Kubernetes termination options**: `DELETE /services/{id}` (PR #131) takes no body; a cluster needs `deleteVolumes` / `deleteExtraLoadBalancers` (or a documented default) before Terraform can destroy one. | Destroy of `faastic_kubernetes_cluster` | New, after PR #110 |
+| P17 | **Rename a service** (`label` / host name) by the customer. | `faastic_server.name` and other `name`s in place | New, small |
 
 PR #110 (managed Kubernetes) must be merged before phase 4. Its API conventions already fit:
 `/services/{id}/kubernetes`, token area `kubernetes`, token-minted kubeconfigs ≤ 24 h, no re-auth for
@@ -57,7 +59,7 @@ Each phase ends with a tagged release, docs and acceptance tests green.
 ### Phase 2: servers and domains → `v0.2.0` (needs P1, P2, P3, P4, P6; P5 recommended)
 - `faastic_server`: import + day-2 for every server (power, SSH keys, IPv6, labels, protection, reverse DNS
   request); create on credit or post-pay (P1, P2), destroy = immediate termination (P4). Plan and name
-  changes are refused at plan time until P7 / P13.
+  changes are refused at plan time until P17 / P13.
 - `faastic_domain`: import + day-2 (nameservers, Faastic DNS, transfer lock, auto-renew for subscription
   domains, admin/tech/billing contacts); register/transfer on credit or post-pay. Destroy never deletes.
 - `faastic_server_credentials` (data, sensitive).
