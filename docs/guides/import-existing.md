@@ -47,6 +47,11 @@ output "ids" {
 | `faastic_load_balancer_certificate` | `<certificate_uuid>` |
 | `faastic_server` | `<service_uuid>` |
 | `faastic_domain` | `<service_uuid>` |
+| `faastic_database` | `<service_uuid>` |
+| `faastic_database_user` | `<service_uuid>/<user_name>` |
+| `faastic_database_db` | `<service_uuid>/<database_name>` |
+| `faastic_s3_storage` | `<service_uuid>` |
+| `faastic_load_balancer` | `<service_uuid>` |
 
 ```terraform
 import {
@@ -65,7 +70,7 @@ import {
 }
 ```
 
-Servers and domains on a subscription are imported with `billing = "subscription"`. Terraform then manages their
+Servers, domains, databases, S3 storage and load balancers on a subscription are imported with `billing = "subscription"`. Terraform then manages their
 settings but refuses to destroy or replace them. To stop managing one without cancelling it:
 
 ```terraform

@@ -27,6 +27,11 @@ type OrderInput struct {
 	ZoneID       string `json:"zoneId,omitempty"`
 	Label        string `json:"label,omitempty"`
 	SSHKey       string `json:"sshKey,omitempty"`
+	// Managed databases and S3.
+	Version             string `json:"version,omitempty"`
+	Mode                string `json:"mode,omitempty"`
+	NetworkID           string `json:"networkId,omitempty"`
+	RestoreFromBackupID string `json:"restoreFromBackupId,omitempty"`
 }
 
 // DomainOrderInput is the body of POST /domains/order.

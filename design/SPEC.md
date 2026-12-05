@@ -147,20 +147,24 @@ Snapshots and backups are operations, not desired state: out of scope (§8).
 
 ### 5.3 Managed data services
 
+One API for every engine (`/services/{id}/data`, `service-data.ts`); S3 users are access keys and S3
+databases are buckets, so `faastic_database_user` and `faastic_database_db` serve both.
+
 | Resource | | API | Notes |
 |---|---|---|---|
-| `faastic_database` | **$** | `/orders` + `/services/{id}/data/…` | `engine` (`postgresql`, `mysql`, `valkey`), `version`, `product`, `zone`, `network_id`, `mode` (valkey), `public_access` (+ allowed CIDRs), `maintenance_window`, `backup_schedule`, `parameters` (map), `restore_from_backup_id` (create only). Computed `host`, `port`, `ca_certificate`. Storage growth: `storage_gb`, increase-only (`/data/storage`). |
-| `faastic_database_user` | · | `/data/users` | `database_id`, `name`; computed sensitive `password`. Rotation: `password_version` (bump to rotate). |
-| `faastic_database_db` | · | `/data/databases` | `database_id`, `name`, `owner`. |
-| `faastic_s3_storage` | **$** | `/orders` + `/services/{id}/data/…` | `product`, `zone`, `network_id`; computed `endpoint`, sensitive access keys. |
+| `faastic_database` | **$** | `/orders` + `/services/{id}/data/…` | Product type `database`; the **engine comes with the product** (`spec.engine`: `postgres`, `mysql`, `valkey`), computed `engine`. `version` and `mode` (valkey) on create, a change replaces. `network_id`, `public_access` + `allowed_cidrs` (canonical CIDR) + `allow_any_source` (`PUT …/public-access`), `maintenance_day`/`maintenance_hour` (`PUT …/maintenance`), `backup_hour`/`backup_keep_daily` (`PUT …/backup-settings`), `parameters` map of strings (`PATCH …/parameters`, removed key → `null` = plan default), `storage_gb` increase-only in the plan's unit (`POST …/storage`), `restore_from_backup_id` (create only). Create waits for the service and then for the instance state `available`. Computed `host`, `port`, `private_address`, `public_address`, `admin_user`, `ca_certificate`, `engine_version`, `state`, `in_sync`, `apply_error`. |
+| `faastic_database_user` | · | `/data/users` | `database_id`, `name`, `role` (template), `scope` (JSON, S3 bucket grants / Valkey key prefix); computed sensitive `password`, `access_key_id` (S3). Rotation: `password_version` (`POST …/users/{name}/rotate`). No update API: other changes replace. Import `<service_uuid>/<name>`, password unknown until rotated. |
+| `faastic_database_db` | · | `/data/databases` | `database_id`, `name`; S3 quotas `max_size_gb`, `max_objects`. Every change replaces; destroy deletes the data. Ownership comes from user roles (the API has no `owner`). |
+| `faastic_s3_storage` | **$** | `/orders` + `/services/{id}/data/…` | Product type `object_storage`. `network_id`, public access as above. Computed `host`, `port`, `region`, `ca_certificate`, admin `access_key_id` and sensitive `secret_access_key` (`GET …/instance-credentials`). |
 
-Admin credentials of the instance: data source `faastic_database_admin_credentials` (sensitive, explicit).
+Data sources: `faastic_database_admin_credentials` (sensitive, explicit) and `faastic_database_connection`
+(host, port, ready-made URIs with `PASSWORD` as placeholder, CA bundle).
 
 ### 5.4 Load balancers
 
 | Resource | | API | Notes |
 |---|---|---|---|
-| `faastic_load_balancer` | **$** | `/orders` + `/services/{id}/lb` | `product`, `zone`, `network_id`, `name`, `algorithm` (`PATCH …/lb`). Computed `ipv4_address`. Phase 3. |
+| `faastic_load_balancer` | **$** | `/orders` + `/services/{id}/lb` | `product` (type `load_balancer`), `zone`, `name`, `algorithm` (`PATCH …/lb`). Computed `ipv4_address`, `in_sync`, `apply_error`. The order takes no private network (P18). Phase 3. |
 | `faastic_load_balancer_service` | · | `POST/PATCH/DELETE /services/{id}/lb/services` | Listener: `protocol` (`http`, `https`, `tcp`), `listen_port`, `destination_port`, `http_redirect` (https only), `sticky_sessions`, `proxy_protocol`, `health_check { protocol, path, interval, timeout, retries, expect_status }`, `certificate_ids` (https). Phase 1b. |
 | `faastic_load_balancer_target` | · | `POST/PATCH/DELETE /services/{id}/lb/targets` | `server_id` (one of your servers, same location, fixed IPv4) or `ip`; `weight` (1-256), `enabled`. Phase 1b. |
 | `faastic_load_balancer_certificate` | · | `/lb-certificates` (organization-level, reusable on every load balancer) | `type = "managed"` (Let's Encrypt, `domains`) or `uploaded` (`certificate`, sensitive `private_key`). Only `name` changes in place. Phase 1b. |

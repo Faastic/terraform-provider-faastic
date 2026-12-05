@@ -319,6 +319,8 @@ func snapTypeName(t attr.Type) (string, error) {
 		return "int64", nil
 	case t.Equal(types.BoolType):
 		return "bool", nil
+	case t.Equal(types.Float64Type):
+		return "float64", nil
 	case t.Equal(types.ListType{ElemType: types.StringType}):
 		return "list(string)", nil
 	case t.Equal(types.MapType{ElemType: types.StringType}):

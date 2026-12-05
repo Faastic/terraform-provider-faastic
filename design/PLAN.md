@@ -25,6 +25,8 @@ Credit steps refer to `docs/billing/prepaid-credit.md` (platform PR #127 is step
 | P14 | **Reverse DNS API**: `POST /services/{id}/rdns` opens a support ticket; a direct, idempotent PTR update would make `reverse_dns` converge. | `reverse_dns` | New, small |
 | P15 | **`PUT /domains/{id}/autorenew` on a credit domain** writes `billingMode = manual/auto` over `credit` (PR #128): it must refuse, or keep credit. The provider never calls it for credit domains. | Correct renewals of credit domains | Bug in PR #128 |
 | P16 | **Kubernetes termination options**: `DELETE /services/{id}` (PR #131) takes no body; a cluster needs `deleteVolumes` / `deleteExtraLoadBalancers` (or a documented default) before Terraform can destroy one. | Destroy of `faastic_kubernetes_cluster` | New, after PR #110 |
+| P18 | **Load balancer on a private network**: `/orders` takes `networkId` for databases and S3 only. | `faastic_load_balancer.network_id` | New, small |
+| P19 | **Data instance read for every role and state**: the provider reads `GET …/data` after `GET /services/{id}`; a terminated instance answers `400 "has been deleted"` instead of `404`, which the provider has to match on its message. A `404` (or a `state`) would be cleaner. | Robust refresh of users and databases | New, small |
 | P17 | **Rename a service** (`label` / host name) by the customer. | `faastic_server.name` and other `name`s in place | New, small |
 
 PR #110 (managed Kubernetes) must be merged before phase 4. Its API conventions already fit:
@@ -65,10 +67,13 @@ Each phase ends with a tagged release, docs and acceptance tests green.
 - `faastic_server_credentials` (data, sensitive).
 - Deferred: `faastic_organization` (needs P10), guide "Run on credit".
 
-### Phase 3: data services and load balancers → `v0.3.0`
-- `faastic_database`, `faastic_database_user`, `faastic_database_db`, `faastic_s3_storage`.
+### Phase 3: data services and load balancers → `v0.3.0` (built, provider PR #6)
+- `faastic_database`, `faastic_database_user`, `faastic_database_db`, `faastic_s3_storage`; data sources
+  `faastic_database_admin_credentials`, `faastic_database_connection`.
 - `faastic_load_balancer` (create on credit or post-pay, import, algorithm). Its listeners, targets and
   certificates are already in Phase 1b.
+- Shared base for billable services (`billable_service.go`): order, wait, read, labels/protection,
+  subscription-safe destroy. Open: P18, P19.
 
 ### Phase 4: Kubernetes → `v0.4.0` (needs PR #110 merged, P1 incl. cart, P3 add-ons, P4)
 - `faastic_kubernetes_cluster`, `faastic_kubernetes_registry_token`, ephemeral

@@ -157,7 +157,10 @@ type Product struct {
 	Name         string       `json:"name"`
 	Description  string       `json:"description"`
 	Availability Availability `json:"availability"`
-	Prices       []Price      `json:"prices"`
+	// Spec is the product's technical description; managed databases carry
+	// their engine in spec.engine.
+	Spec   map[string]any `json:"spec"`
+	Prices []Price        `json:"prices"`
 }
 
 // OSTemplate is an OS image orderable for servers.

@@ -218,16 +218,26 @@ func (s *Server) routeBilling(tmpl string, seg []string, body map[string]any) (i
 		if product == nil || s.projects[str(body, "projectId")] == nil {
 			return done(0, nil, errNotFound("Product or project not found"))
 		}
+		if n := str(body, "networkId"); n != "" && s.networks[n] == nil {
+			return done(0, nil, errNotFound("Network not found"))
+		}
 		monthly := int64(product["prices"].([]any)[0].(map[string]any)["amountCents"].(int))
 		if e := s.charge(str(body, "payWith"), monthly, 0); e != nil {
 			return done(0, nil, e)
 		}
 		sv := s.newService(str(product, "type"), str(body, "label"), str(body, "projectId"), str(product, "id"), str(product, "name"), str(body, "payWith"))
-		vm := &vmState{power: "running", ip: fmt.Sprintf("198.51.100.%d", 30+len(s.services)), pwd: "initial-" + str(sv, "id")[:4]}
-		if k := strings.TrimSpace(str(body, "sshKey")); k != "" {
-			vm.keys = strings.Split(k, "\n")
+		switch str(product, "type") {
+		case "vps":
+			vm := &vmState{power: "running", ip: fmt.Sprintf("198.51.100.%d", 30+len(s.services)), pwd: "initial-" + str(sv, "id")[:4]}
+			if k := strings.TrimSpace(str(body, "sshKey")); k != "" {
+				vm.keys = strings.Split(k, "\n")
+			}
+			s.billing.vms[str(sv, "id")] = vm
+		case "database", "object_storage":
+			s.newDataInstance(str(sv, "id"), product, body)
+		case "load_balancer":
+			s.lbs[str(sv, "id")] = &lbState{algorithm: "round_robin", ipv4: fmt.Sprintf("203.0.113.%d", 20+len(s.lbs))}
 		}
-		s.billing.vms[str(sv, "id")] = vm
 		return done(201, map[string]any{"service": map[string]any{"id": sv["id"], "type": sv["type"], "status": "pending"}, "invoice": nil, "checkoutUrl": nil,
 			"credit": map[string]any{"chargedMicros": 0, "balanceMicros": s.billing.balanceMicros}}, nil)
 	case "POST domains/order":
