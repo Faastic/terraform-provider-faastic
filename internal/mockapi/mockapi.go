@@ -36,6 +36,7 @@ const (
 	Server2ID        = "0b6c1a2e-0000-4000-8000-0000000000e2"
 	DomainServiceID  = "0b6c1a2e-0000-4000-8000-0000000000f1"
 	DomainName       = "example.com"
+	LoadBalancerID   = "0b6c1a2e-0000-4000-8000-0000000000a7"
 )
 
 // Server is the mock API.
@@ -50,6 +51,8 @@ type Server struct {
 	networks map[string]map[string]any
 	fws      map[string]map[string]any
 	contacts map[string]map[string]any
+	lbs      map[string]*lbState
+	certs    map[string]map[string]any
 	// Requests counts requests by "METHOD path-template".
 	Requests map[string]int
 	// Fail makes the next request matching "METHOD /v1/..." fail with the status.
@@ -66,12 +69,15 @@ func New() *Server {
 			svc(ServerID, "vps", "web-1.example.com", map[string]string{"role": "web"}),
 			svc(Server2ID, "vps", "web-2.example.com", map[string]string{"role": "web"}),
 			svc(DomainServiceID, "domain", DomainName, nil),
+			svc(LoadBalancerID, "load_balancer", "lb-1", nil),
 		},
 		zones:    map[string]map[string]any{},
 		records:  map[string][]map[string]any{},
 		networks: map[string]map[string]any{},
 		fws:      map[string]map[string]any{},
 		contacts: map[string]map[string]any{},
+		lbs:      map[string]*lbState{LoadBalancerID: {algorithm: "round_robin", ipv4: "203.0.113.10"}},
+		certs:    map[string]map[string]any{},
 		Requests: map[string]int{},
 		Fail:     map[string]int{},
 	}
@@ -420,6 +426,9 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 		}
 		delete(s.contacts, seg[1])
 		return 200, map[string]any{"ok": true}, nil
+	}
+	if st, out, e, ok := s.routeLB(tmpl, seg, body); ok {
+		return st, out, e
 	}
 	return 0, nil, errNotFound("Route not found")
 }

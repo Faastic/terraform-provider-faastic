@@ -4,6 +4,8 @@
 package provider
 
 import (
+	"context"
+	"net"
 	"regexp"
 	"strings"
 
@@ -40,4 +42,23 @@ func resolveRecordName(zone, name string) string {
 		return n
 	}
 	return n + "." + zone
+}
+
+// ipValidator requires an IPv4 or IPv6 address (no CIDR).
+func ipValidator() validator.String { return ipAddrValidator{} }
+
+type ipAddrValidator struct{}
+
+func (ipAddrValidator) Description(context.Context) string { return "must be an IPv4 or IPv6 address" }
+
+func (v ipAddrValidator) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
+
+func (v ipAddrValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if net.ParseIP(req.ConfigValue.ValueString()) == nil {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid IP address",
+			"\""+req.ConfigValue.ValueString()+"\" "+v.Description(ctx)+".")
+	}
 }

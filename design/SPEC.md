@@ -156,12 +156,23 @@ Admin credentials of the instance: data source `faastic_database_admin_credentia
 
 | Resource | | API | Notes |
 |---|---|---|---|
-| `faastic_load_balancer` | **$** | `/orders` + `/services/{id}/lb` | `product`, `zone`, `network_id`, `name`. Computed `ipv4_address`, `ipv6_address`. |
-| `faastic_load_balancer_service` | · | `/lb/services` CRUD | `protocol`, `listen_port`, `target_port`, `health_check {…}`, `certificate_ids`, `proxy_protocol`, `sticky_sessions`. |
-| `faastic_load_balancer_target` | · | `/lb/targets` CRUD | `service_id` (server) or `ip`, `use_private_ip`. |
-| `faastic_load_balancer_certificate` | · | `/services/{id}/lb/certificates` | `type = "managed"` (Let's Encrypt, `domains`) or `uploaded` (`certificate`, sensitive `private_key`). |
+| `faastic_load_balancer` | **$** | `/orders` + `/services/{id}/lb` | `product`, `zone`, `network_id`, `name`, `algorithm` (`PATCH …/lb`). Computed `ipv4_address`. Phase 3. |
+| `faastic_load_balancer_service` | · | `POST/PATCH/DELETE /services/{id}/lb/services` | Listener: `protocol` (`http`, `https`, `tcp`), `listen_port`, `destination_port`, `http_redirect` (https only), `sticky_sessions`, `proxy_protocol`, `health_check { protocol, path, interval, timeout, retries, expect_status }`, `certificate_ids` (https). Phase 1b. |
+| `faastic_load_balancer_target` | · | `POST/PATCH/DELETE /services/{id}/lb/targets` | `server_id` (one of your servers, same location, fixed IPv4) or `ip`; `weight` (1-256), `enabled`. Phase 1b. |
+| `faastic_load_balancer_certificate` | · | `/lb-certificates` (organization-level, reusable on every load balancer) | `type = "managed"` (Let's Encrypt, `domains`) or `uploaded` (`certificate`, sensitive `private_key`). Only `name` changes in place. Phase 1b. |
+| data `faastic_load_balancer` | | `GET /load-balancers`, `GET /services/{id}/lb` | By `id` or `name`: algorithm, IPv4, sync state, listeners (including Kubernetes-managed ones, marked), targets with health, plan limits. Phase 1b. |
 
-Changes are applied with `POST /services/{id}/lb/apply` once per apply (debounced per load balancer).
+**Applying.** The platform pushes every change to the appliance in the background and reports
+`in_sync` / `apply_error` on the load balancer. The provider never calls `POST …/lb/apply`
+(rate-limited to 10 a minute, and not needed); there is nothing to debounce. The data source shows
+`in_sync` and `apply_error`.
+
+**Kubernetes-managed listeners.** With platform PR #110 a cluster's load balancer also carries
+listeners created from inside Kubernetes (`managed_by = "k8s:<namespace>/<service>/<port>"`). Kubernetes
+is their source of truth. The provider shows them in the data source but never changes or deletes
+them: importing one is refused, and a `faastic_load_balancer_service` whose listener turns out to be
+managed fails its plan instead of fighting over it. (The API itself does not refuse edits to managed
+listeners yet: platform gap P12.)
 
 ### 5.5 Domains
 

@@ -47,6 +47,16 @@ func stringListValue(in []string) types.List {
 	return v
 }
 
+// stringSetValue converts a set of strings; nil is an empty set.
+func stringSetValue(in []string) types.Set {
+	elems := make([]types.String, len(in))
+	for i, s := range in {
+		elems[i] = types.StringValue(s)
+	}
+	v, _ := types.SetValueFrom(context.Background(), types.StringType, elems)
+	return v
+}
+
 // stringMapValue converts a map of strings; nil is an empty map.
 func stringMapValue(in map[string]string) types.Map {
 	if in == nil {

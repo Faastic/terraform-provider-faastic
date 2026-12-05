@@ -20,6 +20,7 @@ Credit steps refer to `docs/billing/prepaid-credit.md` (platform PR #127 is step
 | P9 | **Billing switch** credit ↔ subscription per service (`PATCH /subscriptions/{id}/billing-mode` with `credit`). | Changing `billing` in place | Credit "switching" |
 | P10 | **`GET /credit`**: balance, hourly burn rate, days left. | `faastic_organization` data source, plan warnings | Credit step 7 |
 | P11 | **OpenAPI completeness**: response schemas for every route the provider uses (several are `additionalProperties: true`), published at `/v1/openapi.json`. | Contract tests | Ongoing |
+| P12 | **Refuse customer edits of Kubernetes-managed listeners** (`lb_services.managed_by`, PR #110) in `PATCH`/`DELETE …/lb/services/{sid}`, so only Kubernetes changes them. | Defence in depth for Phase 1b | PR #110 follow-up |
 
 PR #110 (managed Kubernetes) must be merged before phase 4. Its API conventions already fit:
 `/services/{id}/kubernetes`, token area `kubernetes`, token-minted kubeconfigs ≤ 24 h, no re-auth for
@@ -43,6 +44,13 @@ Each phase ends with a tagged release, docs and acceptance tests green.
 - Data sources: projects, services, zones, images, products, DNS zones, networks, firewalls.
 - Import for all of them; "Import your existing services" guide.
 
+### Phase 1b: load balancer configuration on existing load balancers (no platform dependency) → `v0.1.1`
+- `faastic_load_balancer_service`, `faastic_load_balancer_target`, `faastic_load_balancer_certificate`,
+  data source `faastic_load_balancer`.
+- Works on any load balancer the organization already has, including ones on a subscription: they
+  cost nothing. Creating the load balancer itself stays in Phase 3.
+- Listeners created by Kubernetes (platform PR #110) are shown, never changed.
+
 ### Phase 2: servers and domains → `v0.2.0` (needs P1, P2, P3, P4, P6; P5 recommended)
 - `faastic_server`: import + day-2 for subscription; create/destroy on credit.
 - `faastic_domain`: import + day-2; register/transfer on credit (credit step 5).
@@ -51,7 +59,8 @@ Each phase ends with a tagged release, docs and acceptance tests green.
 
 ### Phase 3: data services and load balancers → `v0.3.0`
 - `faastic_database`, `faastic_database_user`, `faastic_database_db`, `faastic_s3_storage`.
-- `faastic_load_balancer`, `…_service`, `…_target`, `…_certificate` (with apply debouncing).
+- `faastic_load_balancer` (create on credit or post-pay, import, algorithm). Its listeners, targets and
+  certificates are already in Phase 1b.
 
 ### Phase 4: Kubernetes → `v0.4.0` (needs PR #110 merged, P1 incl. cart, P3 add-ons, P4)
 - `faastic_kubernetes_cluster`, `faastic_kubernetes_registry_token`, ephemeral

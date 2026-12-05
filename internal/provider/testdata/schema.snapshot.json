@@ -158,6 +158,134 @@
         }
       }
     },
+    "faastic_load_balancer": {
+      "attributes": {
+        "algorithm": {
+          "computed": true,
+          "type": "string"
+        },
+        "apply_error": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "in_sync": {
+          "computed": true,
+          "type": "bool"
+        },
+        "ipv4_address": {
+          "computed": true,
+          "type": "string"
+        },
+        "limits": {
+          "attributes": {
+            "max_certificates": {
+              "computed": true,
+              "type": "int64"
+            },
+            "max_connections": {
+              "computed": true,
+              "type": "int64"
+            },
+            "max_listeners": {
+              "computed": true,
+              "type": "int64"
+            },
+            "max_targets": {
+              "computed": true,
+              "type": "int64"
+            }
+          },
+          "computed": true,
+          "type": "object"
+        },
+        "listeners": {
+          "attributes": {
+            "certificate_ids": {
+              "computed": true,
+              "type": "list(string)"
+            },
+            "destination_port": {
+              "computed": true,
+              "type": "int64"
+            },
+            "id": {
+              "computed": true,
+              "type": "string"
+            },
+            "listen_port": {
+              "computed": true,
+              "type": "int64"
+            },
+            "managed_by": {
+              "computed": true,
+              "type": "string"
+            },
+            "protocol": {
+              "computed": true,
+              "type": "string"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        },
+        "name": {
+          "computed": true,
+          "optional": true,
+          "type": "string"
+        },
+        "product": {
+          "computed": true,
+          "type": "string"
+        },
+        "status": {
+          "computed": true,
+          "type": "string"
+        },
+        "targets": {
+          "attributes": {
+            "address": {
+              "computed": true,
+              "type": "string"
+            },
+            "enabled": {
+              "computed": true,
+              "type": "bool"
+            },
+            "health": {
+              "computed": true,
+              "type": "string"
+            },
+            "id": {
+              "computed": true,
+              "type": "string"
+            },
+            "ip": {
+              "computed": true,
+              "type": "string"
+            },
+            "label": {
+              "computed": true,
+              "type": "string"
+            },
+            "server_id": {
+              "computed": true,
+              "type": "string"
+            },
+            "weight": {
+              "computed": true,
+              "type": "int64"
+            }
+          },
+          "computed": true,
+          "type": "list(object)"
+        }
+      }
+    },
     "faastic_private_network": {
       "attributes": {
         "cidr": {
@@ -760,6 +888,181 @@
       },
       "import_id_forms": [
         "<firewall_uuid>/<service_uuid>"
+      ]
+    },
+    "faastic_load_balancer_certificate": {
+      "attributes": {
+        "certificate": {
+          "optional": true,
+          "type": "string"
+        },
+        "domains": {
+          "computed": true,
+          "optional": true,
+          "type": "set(string)"
+        },
+        "fingerprint": {
+          "computed": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "last_error": {
+          "computed": true,
+          "type": "string"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "not_after": {
+          "computed": true,
+          "type": "string"
+        },
+        "not_before": {
+          "computed": true,
+          "type": "string"
+        },
+        "private_key": {
+          "optional": true,
+          "sensitive": true,
+          "type": "string"
+        },
+        "status": {
+          "computed": true,
+          "type": "string"
+        },
+        "type": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "import_id_forms": [
+        "<certificate_uuid>"
+      ]
+    },
+    "faastic_load_balancer_service": {
+      "attributes": {
+        "certificate_ids": {
+          "computed": true,
+          "optional": true,
+          "type": "set(string)"
+        },
+        "destination_port": {
+          "computed": true,
+          "optional": true,
+          "type": "int64"
+        },
+        "health_check": {
+          "attributes": {
+            "expect_status": {
+              "computed": true,
+              "optional": true,
+              "type": "string"
+            },
+            "interval": {
+              "computed": true,
+              "optional": true,
+              "type": "int64"
+            },
+            "path": {
+              "computed": true,
+              "optional": true,
+              "type": "string"
+            },
+            "protocol": {
+              "computed": true,
+              "optional": true,
+              "type": "string"
+            },
+            "retries": {
+              "computed": true,
+              "optional": true,
+              "type": "int64"
+            },
+            "timeout": {
+              "computed": true,
+              "optional": true,
+              "type": "int64"
+            }
+          },
+          "computed": true,
+          "optional": true,
+          "type": "object"
+        },
+        "http_redirect": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "listen_port": {
+          "required": true,
+          "type": "int64"
+        },
+        "load_balancer_id": {
+          "required": true,
+          "type": "string"
+        },
+        "protocol": {
+          "required": true,
+          "type": "string"
+        },
+        "proxy_protocol": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "sticky_sessions": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        }
+      },
+      "import_id_forms": [
+        "<load_balancer_uuid>/<listener_uuid>"
+      ]
+    },
+    "faastic_load_balancer_target": {
+      "attributes": {
+        "address": {
+          "computed": true,
+          "type": "string"
+        },
+        "enabled": {
+          "computed": true,
+          "optional": true,
+          "type": "bool"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "ip": {
+          "optional": true,
+          "type": "string"
+        },
+        "load_balancer_id": {
+          "required": true,
+          "type": "string"
+        },
+        "server_id": {
+          "optional": true,
+          "type": "string"
+        },
+        "weight": {
+          "computed": true,
+          "optional": true,
+          "type": "int64"
+        }
+      },
+      "import_id_forms": [
+        "<load_balancer_uuid>/<target_uuid>"
       ]
     },
     "faastic_private_network": {

@@ -42,6 +42,9 @@ output "ids" {
 | `faastic_firewall` | `<firewall_uuid>` |
 | `faastic_firewall_attachment` | `<firewall_uuid>/<service_uuid>` |
 | `faastic_domain_contact` | `<contact_uuid>` |
+| `faastic_load_balancer_service` | `<load_balancer_uuid>/<listener_uuid>` |
+| `faastic_load_balancer_target` | `<load_balancer_uuid>/<target_uuid>` |
+| `faastic_load_balancer_certificate` | `<certificate_uuid>` |
 
 ```terraform
 import {
