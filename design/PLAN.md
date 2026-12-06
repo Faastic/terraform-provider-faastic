@@ -29,6 +29,7 @@ Credit steps refer to `docs/billing/prepaid-credit.md` (platform PR #127 is step
 | P19 | **Data instance read for every role and state**: the provider reads `GET …/data` after `GET /services/{id}`; a terminated instance answers `400 "has been deleted"` instead of `404`, which the provider has to match on its message. A `404` (or a `state`) would be cleaner. | Robust refresh of users and databases | New, small |
 | P17 | **Rename a service** (`label` / host name) by the customer. | `faastic_server.name` and other `name`s in place | New, small |
 | P20 | **Hosting passwords are write-only**: mailboxes and databases never return a password or a hash, so a password changed in the portal is invisible to Terraform. A `passwordChangedAt` (or a hash) on the mailbox and database reads would let the provider show drift. | Drift on `faastic_hosting_mailbox` / `faastic_hosting_database` passwords | New, small |
+| P21 | **`GET /v1/api-token` in the public OpenAPI document**: the route is served (the provider's token check uses it) but `publicSpec` leaves it out of `/v1/openapi.json`, so the contract test lists it as a known exception. | A complete contract test | New, small |
 
 PR #110 (managed Kubernetes) must be merged before phase 4. Its API conventions already fit:
 `/services/{id}/kubernetes`, token area `kubernetes`, token-minted kubeconfigs ≤ 24 h, no re-auth for
@@ -90,6 +91,17 @@ Each phase ends with a tagged release, docs and acceptance tests green.
 - `faastic_hosting` (ordered on credit or post-pay via `/hosting/order` for an existing domain) and
   its websites, mail domains, mailboxes, databases, cron jobs.
 - Open: P20 (a password check endpoint or hash for mailboxes and databases, so drift is visible).
+
+### Release `v0.1.0` (prepared in provider PR #9)
+- The first public release carries phases 1-5 together (the per-phase version numbers above were
+  milestones, never tagged).
+- Release workflow (tag `v*` on `main`, GoReleaser, GPG-signed SHA256SUMS, registry manifest),
+  contract test against the test stack's OpenAPI (secret `FAASTIC_ENDPOINT`), nightly acceptance tests
+  with sweepers (environment `acceptance`), guides.
+- Owner steps before tagging: register `faastic/faastic` on registry.terraform.io and
+  search.opentofu.org, add the GPG public key there and the private key and passphrase as
+  `GPG_PRIVATE_KEY` / `PASSPHRASE` in the `release` environment, create the test organization's token
+  and the `FAASTIC_ENDPOINT` / `FAASTIC_TOKEN` secrets.
 
 ### `v1.0.0`
 - After phases 1-4 have run in production for a while without schema changes. Breaking changes after

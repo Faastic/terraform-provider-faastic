@@ -1,0 +1,52 @@
+# Copyright (c) 2026 faastic bv
+# SPDX-License-Identifier: MPL-2.0
+#
+# Nightly acceptance tests against the test stack, in a dedicated test
+# organization on credit, followed by the sweepers (tfacc-* leftovers).
+# Needs the secrets FAASTIC_ENDPOINT (the test stack's URL) and FAASTIC_TOKEN
+# (a read-write token of the test organization) in the GitHub Environment
+# "acceptance"; without them every TestAcc* test skips. Tests that spend
+# credit run only when the repository variable FAASTIC_ACC_PAID is "1".
+# The tests refuse to run against https://api.faastic.com.
+#
+# Actions are pinned by commit SHA; the comment names the tag that SHA was
+# checked against.
+name: Acceptance
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance
+  cancel-in-progress: false
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    environment: acceptance
+    timeout-minutes: 90
+    env:
+      FAASTIC_ENDPOINT: ${{ secrets.FAASTIC_ENDPOINT }}
+      FAASTIC_TOKEN: ${{ secrets.FAASTIC_TOKEN }}
+      FAASTIC_ACC_PAID: ${{ vars.FAASTIC_ACC_PAID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+      - run: make tofu
+      - name: Acceptance tests
+        run: |
+          TF_ACC=1 TF_ACC_TERRAFORM_PATH="$PWD/.bin/tofu-1.13.11/tofu" TF_ACC_PROVIDER_NAMESPACE=hashicorp \
+            TF_ACC_PROVIDER_HOST=registry.opentofu.org go test -count=1 -timeout 80m -run '^TestAcc' -v ./internal/provider/
+      - name: Sweep leftovers
+        if: always() && env.FAASTIC_TOKEN != ''
+        run: go test -count=1 ./internal/provider/ -v -sweep=all -sweep-run=all
