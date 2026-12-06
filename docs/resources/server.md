@@ -58,8 +58,8 @@ output "web_ipv4" {
 
 - `billing` (String) How the service is paid: `credit` (prepaid credit, billed per hour), `postpaid` (monthly invoice for vetted organizations) or `subscription` (paid per period by invoice). Terraform creates only with `credit` or `postpaid`, the organization's mode; `subscription` is for imported services, which Terraform never destroys (cancel them in the portal). Switching an existing service is not supported yet.
 - `image` (String) OS image slug, e.g. `ubuntu-24.04`. Changing it replaces the server (all data is lost). Only used to create: after an import the configured value is recorded.
-- `name` (String) Label and host name, at most 63 characters. Renaming is not supported by the API yet (platform PLAN P7).
-- `product` (String) The plan: its slug (e.g. `vps-s2`, once the catalog has slugs), id or exact name. Changing to another plan is not supported yet (the API refuses plan changes on credit; on a subscription an upgrade needs a payment).
+- `name` (String) Display name, at most 63 characters; also the host name at create. Renamed in place: the host name inside the running machine is not changed.
+- `product` (String) The plan: its slug (e.g. `vps-s2`), id or exact name. On `credit` or `postpaid` a change applies in place at once: the hours so far are billed at the old rate, the new rate applies from the next hour, the server is resized (a smaller disk is refused), and an upgrade needs 24 hours of the new rate in credit (or room under the post-pay limit). On a `subscription` change the plan in the portal.
 - `project_id` (String) Project UUID. Changing it replaces the server.
 - `zone` (String) Location slug, e.g. `be-ghe-1`. Changing it replaces the server.
 
@@ -71,7 +71,7 @@ output "web_ipv4" {
 - `labels` (Map of String) Labels (at most 20). Unset: not managed.
 - `power_state` (String) `running` or `stopped`. A stopped server on credit is billed at 20% of its hourly price.
 - `rebuild_protection` (Boolean) Blocks reinstall, snapshot rollback and backup restore. Unset: not managed.
-- `reverse_dns` (String) Requested PTR name for the IPv4 address. The platform handles a request through a support ticket today, so it takes effect later; `reverse_dns_current` shows what is live.
+- `reverse_dns` (String) Requested PTR name for the IPv4 address, a full host name. Our team sets it through a support ticket (the reverse zones are delegated by the IP range holder, so there is no direct API): the request is recorded at once, the record goes live later. Asking again for the same name opens no new ticket. Unset: not managed.
 - `ssh_keys` (List of String) SSH public keys for the login user. A change is installed on the server's next restart. Unset: not managed.
 
 ### Read-Only
@@ -82,7 +82,7 @@ output "web_ipv4" {
 - `ipv6_address` (String) IPv6 address, when `ipv6` is on.
 - `paid_through` (String) `subscription`: end of the last paid period (RFC 3339).
 - `product_id` (String) UUID of the plan.
-- `reverse_dns_current` (String) The PTR name live on the IPv4 address.
+- `reverse_dns_current` (String) The PTR name last requested for the IPv4 address (recorded at once; set live by support).
 - `status` (String) Service status, e.g. `active` or `suspended`.
 
 ## Import

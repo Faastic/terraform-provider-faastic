@@ -127,14 +127,14 @@ Legend: **$** billable (credit create, subscription import), **·** free.
 | Attribute | | Notes |
 |---|---|---|
 | `project_id` | required, replace | |
-| `product` | required | Slug, id or exact name. A change to another plan is refused at plan time: `change-plan` refuses credit services and needs a checkout for subscription upgrades (P13); `/resize` only resizes within the plan. |
+| `product` | required | Slug, id or exact name. On credit / post-pay a change applies in place via `POST /subscriptions/{id}/change-plan` (platform PR #136): hours so far at the old rate, the new rate from the next hour, resize queued; an upgrade needs 24 hours of the new rate (`402 insufficient_credit` / `limit_reached`). On a subscription it is refused at plan time (an upgrade needs a checkout). |
 | `zone` | required, replace | Slug. |
 | `image` | required | OS image slug. Change replaces the server (`/reinstall` keeps the same image). Recorded, not compared, after an import. |
-| `name` | required | Label and host name. Rename refused at plan time until P17. |
+| `name` | required | Display name (host name at create). Renamed in place via `PUT /services/{id}/name` (platform PR #136); the host name inside the machine is not changed. Read from the service view's `name`, not `label` ("Plan · name"). |
 | `ssh_keys` | list of strings | Public keys; `PUT /services/{id}/ssh-keys`. |
 | `power_state` | `running` / `stopped`, default `running` | `/services/{id}/power`. Stopped is billed at 20% of the hourly price. |
 | `ipv6` | bool | `/services/{id}/ipv6`. |
-| `reverse_dns` | string | PTR of the IPv4. `/services/{id}/rdns` opens a support ticket, so it converges later; computed `reverse_dns_current` (P14). |
+| `reverse_dns` | string | Requested PTR of the IPv4. `POST /services/{id}/rdns` validates it, records it at once (`GET …/network` → `ptr`) and opens a support ticket; the same name again is a no-op (200). A direct update is impossible: the reverse zones are delegated by the IP range holder (P14). Read back from the recorded `ptr` (another spelling of the same name is no change); computed `reverse_dns_current`. |
 | `labels` | map(string) | `PUT /services/{id}/labels`. |
 | `rebuild_protection`, `delete_protection` | bool | `PATCH /services/{id}/protection`. |
 | `billing`, `period` | | §4. |
@@ -164,7 +164,7 @@ Data sources: `faastic_database_admin_credentials` (sensitive, explicit) and `fa
 
 | Resource | | API | Notes |
 |---|---|---|---|
-| `faastic_load_balancer` | **$** | `/orders` + `/services/{id}/lb` | `product` (type `load_balancer`), `zone`, `name`, `algorithm` (`PATCH …/lb`). Computed `ipv4_address`, `in_sync`, `apply_error`. The order takes no private network (P18). Phase 3. |
+| `faastic_load_balancer` | **$** | `/orders` + `/services/{id}/lb` | `product` (type `load_balancer`), `zone`, `name`, `algorithm` (`PATCH …/lb`), `private_network_id` (sent as `networkId` on the order, replace on change; platform PR #136), computed `private_address`. Computed `ipv4_address`, `in_sync`, `apply_error`. The order takes no private network (P18). Phase 3. |
 | `faastic_load_balancer_service` | · | `POST/PATCH/DELETE /services/{id}/lb/services` | Listener: `protocol` (`http`, `https`, `tcp`), `listen_port`, `destination_port`, `http_redirect` (https only), `sticky_sessions`, `proxy_protocol`, `health_check { protocol, path, interval, timeout, retries, expect_status }`, `certificate_ids` (https). Phase 1b. |
 | `faastic_load_balancer_target` | · | `POST/PATCH/DELETE /services/{id}/lb/targets` | `server_id` (one of your servers, same location, fixed IPv4) or `ip`; `weight` (1-256), `enabled`. Phase 1b. |
 | `faastic_load_balancer_certificate` | · | `/lb-certificates` (organization-level, reusable on every load balancer) | `type = "managed"` (Let's Encrypt, `domains`) or `uploaded` (`certificate`, sensitive `private_key`). Only `name` changes in place. Phase 1b. |
@@ -179,7 +179,7 @@ Data sources: `faastic_database_admin_credentials` (sensitive, explicit) and `fa
 listeners created from inside Kubernetes (`managed_by = "k8s:<namespace>/<service>/<port>"`). Kubernetes
 is their source of truth. The provider shows them in the data source but never changes or deletes
 them: importing one is refused, and a `faastic_load_balancer_service` whose listener turns out to be
-managed fails its plan instead of fighting over it. (The API itself does not refuse edits to managed
+managed fails its plan instead of fighting over it. (Since platform PR #136 the API also refuses edits to managed listeners with `409 managed_by_kubernetes`, which the provider reports the same way. Before that it did not refuse edits to managed
 listeners yet: platform gap P12.)
 
 ### 5.5 Domains

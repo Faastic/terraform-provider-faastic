@@ -65,7 +65,7 @@ output "kubernetes_endpoint" {
 
 - `billing` (String) How the service is paid: `credit` (prepaid credit, billed per hour), `postpaid` (monthly invoice for vetted organizations) or `subscription` (paid per period by invoice). Terraform creates only with `credit` or `postpaid`, the organization's mode; `subscription` is for imported services, which Terraform never destroys (cancel them in the portal). Switching an existing service is not supported yet.
 - `name` (String) Cluster name: letters, digits, spaces, `-`, `_`, `.`; at most 40. Renaming is not supported by the API yet (platform PLAN P17).
-- `product` (String) The plan: its slug (e.g. `k8s-s`), id or exact name. Changing to another plan is not supported yet (platform PLAN P13).
+- `product` (String) The plan: its slug (e.g. `k8s-s`), id or exact name. Changing to another plan is not supported by the provider; change it in the portal, then set product to match.
 - `project_id` (String) Project UUID. Changing it replaces the Kubernetes cluster.
 - `zone` (String) Location slug, e.g. `be-ghe-1`. Changing it replaces the Kubernetes cluster.
 

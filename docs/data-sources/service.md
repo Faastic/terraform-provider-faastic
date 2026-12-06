@@ -33,8 +33,9 @@ data "faastic_service" "first" {
 
 - `delete_protection` (Boolean) Whether delete protection is on.
 - `ending_at` (String) When a scheduled cancellation ends the service (RFC 3339); null when none.
-- `label` (String) What the portal shows: the hostname or domain.
+- `label` (String) What the portal shows: plan and name.
 - `labels` (Map of String) Key/value labels.
+- `name` (String) The service's own name: server name, domain or hosting domain.
 - `paid_through` (String) End of the last paid period (RFC 3339).
 - `product_id` (String) Product UUID.
 - `product_name` (String) Product name.

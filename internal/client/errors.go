@@ -28,6 +28,10 @@ const (
 	CodeDeleteProtected       = "delete_protected"
 	CodeDomainNotDeletable    = "domain_not_deletable"
 	CodeIdempotencyInProgress = "idempotency_key_in_progress"
+	// Reasons of a 409 added by platform PR #136.
+	CodeManagedByKubernetes = "managed_by_kubernetes"
+	CodeNameIsDomain        = "name_is_domain"
+	CodeNoStaticIP          = "no_static_ip"
 )
 
 // APIError is a non-2xx answer of the API. Transport failures are never an

@@ -5,6 +5,7 @@ package provider
 
 import (
 	"context"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -15,6 +16,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/Faastic/terraform-provider-faastic/internal/client"
 )
 
 func init() { registerResource(NewLoadBalancerResource) }
@@ -29,6 +32,7 @@ var (
 var lbKind = billableKind{
 	noun: "load balancer", resourceType: "faastic_load_balancer", productType: "load_balancer",
 	serviceTypes: []string{"load_balancer"}, example: "lb-s1",
+	renamable: true, planChangeable: true,
 }
 
 // NewLoadBalancerResource returns the faastic_load_balancer resource.
@@ -42,6 +46,8 @@ type loadBalancerModel struct {
 	IPv4Address types.String `tfsdk:"ipv4_address"`
 	InSync      types.Bool   `tfsdk:"in_sync"`
 	ApplyError  types.String `tfsdk:"apply_error"`
+	NetworkID   types.String `tfsdk:"private_network_id"`
+	PrivateAddr types.String `tfsdk:"private_address"`
 }
 
 func (r *loadBalancerResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -57,6 +63,14 @@ func (r *loadBalancerResource) Schema(_ context.Context, _ resource.SchemaReques
 	}
 	a["ipv4_address"] = schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		MarkdownDescription: "Public IPv4 address: point your DNS here."}
+	a["private_network_id"] = schema.StringAttribute{
+		Optional: true, Computed: true, Validators: []validator.String{uuidValidator()},
+		PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()},
+		MarkdownDescription: "Private network (UUID) to place the load balancer on: it joins it before its first boot and can " +
+			"reach targets on their private address. Changing it replaces the load balancer. Unset: none, or the one it has.",
+	}
+	a["private_address"] = schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+		MarkdownDescription: "Its address on the private network."}
 	a["in_sync"] = schema.BoolAttribute{Computed: true, MarkdownDescription: "The configuration has reached the appliance."}
 	a["apply_error"] = schema.StringAttribute{Computed: true, MarkdownDescription: "Why the last configuration push failed, if it did."}
 	resp.Schema = schema.Schema{
@@ -86,12 +100,14 @@ func (r *loadBalancerResource) ModifyPlan(ctx context.Context, req resource.Modi
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	billablePlan(ctx, r.pd, &resp.Diagnostics, lbKind, sb, pb, len(resp.RequiresReplace) > 0)
+	if pid := billablePlan(ctx, r.pd, &resp.Diagnostics, lbKind, sb, pb, len(resp.RequiresReplace) > 0); pid != "" {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("product_id"), pid)...)
+	}
 }
 
 func (m *loadBalancerModel) nullUnknowns() {
 	m.billableBase.nullUnknowns()
-	for _, v := range []*types.String{&m.Algorithm, &m.IPv4Address, &m.ApplyError} {
+	for _, v := range []*types.String{&m.Algorithm, &m.IPv4Address, &m.ApplyError, &m.NetworkID, &m.PrivateAddr} {
 		if v.IsUnknown() {
 			*v = types.StringNull()
 		}
@@ -109,7 +125,11 @@ func (r *loadBalancerResource) Create(ctx context.Context, req resource.CreateRe
 	}
 	ctx, cancel := context.WithTimeout(ctx, createTimeout)
 	defer cancel()
-	id := orderBillable(ctx, r.pd, &resp.Diagnostics, lbKind, &plan.billableBase, nil)
+	id := orderBillable(ctx, r.pd, &resp.Diagnostics, lbKind, &plan.billableBase, func(in *client.OrderInput) {
+		if !plan.NetworkID.IsNull() && !plan.NetworkID.IsUnknown() {
+			in.NetworkID = strings.ToLower(plan.NetworkID.ValueString())
+		}
+	})
 	if id == "" {
 		return
 	}
@@ -171,6 +191,10 @@ func (r *loadBalancerResource) read(ctx context.Context, diags *diag.Diagnostics
 	}
 	m.Algorithm, m.IPv4Address = types.StringValue(lb.Algorithm), stringOrNull(lb.IPv4)
 	m.InSync, m.ApplyError = types.BoolValue(lb.InSync), stringOrNull(lb.ApplyError)
+	m.NetworkID, m.PrivateAddr = types.StringNull(), types.StringNull()
+	if pn := lb.PrivateNetwork; pn != nil && pn.ID != "" {
+		m.NetworkID, m.PrivateAddr = types.StringValue(strings.ToLower(pn.ID)), stringOrNull(pn.Address)
+	}
 }
 
 func (r *loadBalancerResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {

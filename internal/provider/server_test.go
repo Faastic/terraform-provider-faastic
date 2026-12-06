@@ -267,9 +267,10 @@ resource "faastic_server" "web" {
 				ExpectError: regexp.MustCompile(`Billing cannot be switched yet`),
 			},
 			{
-				Config:      regexp.MustCompile(`"web-1.example.com"`).ReplaceAllString(fmt.Sprintf(imp, ``), `"web-9.example.com"`),
-				PlanOnly:    true,
-				ExpectError: regexp.MustCompile(`Renaming a server is not supported yet`),
+				// A rename is an in-place update, also on a subscription (platform PR #136).
+				Config:             regexp.MustCompile(`"web-1.example.com"`).ReplaceAllString(fmt.Sprintf(imp, ``), `"web-9.example.com"`),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
 			},
 			{
 				// The same plan by id instead of name: recorded in place, no plan change.

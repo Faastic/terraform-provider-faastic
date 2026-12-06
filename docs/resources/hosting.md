@@ -47,8 +47,8 @@ output "hosting_user" {
 
 - `billing` (String) How the service is paid: `credit` (prepaid credit, billed per hour), `postpaid` (monthly invoice for vetted organizations) or `subscription` (paid per period by invoice). Terraform creates only with `credit` or `postpaid`, the organization's mode; `subscription` is for imported services, which Terraform never destroys (cancel them in the portal). Switching an existing service is not supported yet.
 - `domain` (String) The account's main domain, which you already own (register one with `faastic_domain`). The order creates its website and mail domain; manage those by importing them as `faastic_hosting_website` / `faastic_hosting_mail_domain`. Changing it replaces the account.
-- `name` (String) Label, at most 63 characters. Renaming is not supported by the API yet (platform PLAN P17).
-- `product` (String) The plan: its slug (e.g. `web-s`), id or exact name. Changing to another plan is not supported yet (platform PLAN P13).
+- `name` (String) Name, at most 63 characters. It can't be renamed.
+- `product` (String) The plan: its slug (e.g. `web-s`), id or exact name. Changing to another plan is not supported by the provider; change it in the portal, then set product to match.
 - `project_id` (String) Project UUID. Changing it replaces the hosting account.
 
 ### Optional

@@ -32,11 +32,13 @@ const (
 	ZoneID           = "0b6c1a2e-0000-4000-8000-0000000000b1"
 	ImageID          = "0b6c1a2e-0000-4000-8000-0000000000c1"
 	ProductID        = "0b6c1a2e-0000-4000-8000-0000000000d1"
-	ServerID         = "0b6c1a2e-0000-4000-8000-0000000000e1"
-	Server2ID        = "0b6c1a2e-0000-4000-8000-0000000000e2"
-	DomainServiceID  = "0b6c1a2e-0000-4000-8000-0000000000f1"
-	DomainName       = "example.com"
-	LoadBalancerID   = "0b6c1a2e-0000-4000-8000-0000000000a7"
+	// ProductVPS4ID is a bigger VPS plan, for plan changes.
+	ProductVPS4ID   = "0b6c1a2e-0000-4000-8000-0000000000d9"
+	ServerID        = "0b6c1a2e-0000-4000-8000-0000000000e1"
+	Server2ID       = "0b6c1a2e-0000-4000-8000-0000000000e2"
+	DomainServiceID = "0b6c1a2e-0000-4000-8000-0000000000f1"
+	DomainName      = "example.com"
+	LoadBalancerID  = "0b6c1a2e-0000-4000-8000-0000000000a7"
 )
 
 // Server is the mock API.
@@ -114,6 +116,20 @@ func svc(id, typ, label string, labels map[string]string) map[string]any {
 		"protection": map[string]any{"delete": false, "rebuild": false}, "labels": labels,
 		"createdAt": "2026-11-01T10:00:00.000Z",
 	}
+}
+
+// serviceView is a service as the API shows it (platform PR #136): `name` is
+// its own name, `label` is "Plan · name" except for domains and hosting.
+func serviceView(sv map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range sv {
+		out[k] = v
+	}
+	out["name"] = sv["label"]
+	if t := str(sv, "type"); t != "domain" && t != "shared_hosting" && str(sv, "productName") != "" {
+		out["label"] = str(sv, "productName") + " · " + str(sv, "label")
+	}
+	return out
 }
 
 func newID() string {
@@ -268,7 +284,7 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 		live := []map[string]any{}
 		for _, sv := range s.services {
 			if sv["status"] != "terminated" {
-				live = append(live, sv)
+				live = append(live, serviceView(sv))
 			}
 		}
 		return 200, live, nil
@@ -283,10 +299,7 @@ func (s *Server) route(method, p string, body map[string]any) (int, any, *apiErr
 						sv["status"] = "terminated"
 					}
 				}
-				out := map[string]any{}
-				for k, v := range sv {
-					out[k] = v
-				}
+				out := serviceView(sv)
 				out["productSlug"], out["billingMode"] = nil, nil
 				for _, p := range catalog()["products"].([]any) {
 					if pm := p.(map[string]any); pm["id"] == out["productId"] && pm["slug"] != nil {
@@ -680,6 +693,9 @@ func catalog() map[string]any {
 			map[string]any{"id": ProductID, "slug": "vps-s2", "type": "vps", "name": "VPS S2", "description": "2 vCPU, 4 GB",
 				"availability": map[string]any{"available": true, "remaining": nil, "unlimited": true},
 				"prices":       []any{map[string]any{"period": "monthly", "amountCents": 1500, "setupFeeCents": 0, "currency": "EUR"}}},
+			map[string]any{"id": ProductVPS4ID, "slug": "vps-s4", "type": "vps", "name": "VPS S4", "description": "4 vCPU, 8 GB",
+				"availability": map[string]any{"available": true, "remaining": nil, "unlimited": true},
+				"prices":       []any{map[string]any{"period": "monthly", "amountCents": 3000, "setupFeeCents": 0, "currency": "EUR"}}},
 			map[string]any{"id": ProductPostgresID, "slug": "pg-s1", "type": "database", "name": "PostgreSQL S1", "spec": map[string]any{"engine": "postgres"},
 				"availability": map[string]any{"available": true, "unlimited": true},
 				"prices":       []any{map[string]any{"period": "monthly", "amountCents": 2500, "setupFeeCents": 0, "currency": "EUR"}}},

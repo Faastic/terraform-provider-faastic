@@ -5,6 +5,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -351,6 +353,9 @@ func (r *lbServiceResource) Update(ctx context.Context, req resource.UpdateReque
 	defer unlock()
 	lb, err := r.pd.client.UpdateLBService(ctx, lbID, id, in)
 	if err != nil {
+		if managedRefusal(&resp.Diagnostics, id, err) {
+			return
+		}
 		addAPIError(&resp.Diagnostics, "change listener "+id, "faastic_load_balancer_service", err)
 		return
 	}
@@ -373,6 +378,9 @@ func (r *lbServiceResource) Delete(ctx context.Context, req resource.DeleteReque
 	unlock := r.pd.locks.Lock("lb:" + strings.ToLower(lbID))
 	defer unlock()
 	if err := r.pd.client.DeleteLBService(ctx, lbID, st.ID.ValueString()); err != nil && !client.IsNotFound(err) {
+		if managedRefusal(&resp.Diagnostics, st.ID.ValueString(), err) {
+			return
+		}
 		addAPIError(&resp.Diagnostics, "remove listener "+st.ID.ValueString(), "faastic_load_balancer_service", err)
 	}
 }
@@ -385,4 +393,17 @@ func (r *lbServiceResource) ImportState(ctx context.Context, req resource.Import
 	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("load_balancer_id"), parts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), parts[1])...)
+}
+
+// managedRefusal turns the API's 409 managed_by_kubernetes (platform PR #136) into the same error a read
+// gives: the listener became Kubernetes-owned after it was read.
+func managedRefusal(diags *diag.Diagnostics, id string, err error) bool {
+	var ae *client.APIError
+	if !errors.As(err, &ae) || !ae.HasCode(client.CodeManagedByKubernetes) {
+		return false
+	}
+	diags.AddError("Listener managed by Kubernetes",
+		"The API refused to change listener "+id+": Kubernetes owns it and the cluster is its source of truth. Change the "+
+			"Kubernetes Service instead, and remove this resource from the configuration (a removed block with destroy = false).")
+	return true
 }

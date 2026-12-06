@@ -79,8 +79,10 @@ func (r *serverResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 		},
 		"product": schema.StringAttribute{
 			Required: true,
-			MarkdownDescription: "The plan: its slug (e.g. `vps-s2`, once the catalog has slugs), id or exact name. Changing " +
-				"to another plan is not supported yet (the API refuses plan changes on credit; on a subscription an upgrade needs a payment).",
+			MarkdownDescription: "The plan: its slug (e.g. `vps-s2`), id or exact name. On `credit` or `postpaid` a change " +
+				"applies in place at once: the hours so far are billed at the old rate, the new rate applies from the next hour, " +
+				"the server is resized (a smaller disk is refused), and an upgrade needs 24 hours of the new rate in credit (or " +
+				"room under the post-pay limit). On a `subscription` change the plan in the portal.",
 		},
 		"product_id": schema.StringAttribute{Computed: true, MarkdownDescription: "UUID of the plan.", PlanModifiers: keep},
 		"zone": schema.StringAttribute{
@@ -93,7 +95,8 @@ func (r *serverResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			PlanModifiers: []planmodifier.String{replaceUnlessImported()},
 		},
 		"name": schema.StringAttribute{
-			Required: true, MarkdownDescription: "Label and host name, at most 63 characters. Renaming is not supported by the API yet (platform PLAN P7).",
+			Required: true, MarkdownDescription: "Display name, at most 63 characters; also the host name at create. Renamed in place: " +
+				"the host name inside the running machine is not changed.",
 			Validators: []validator.String{stringvalidator.LengthBetween(1, 63), noSurroundingSpace()},
 		},
 		"billing":      billingAttribute(),
@@ -116,8 +119,9 @@ func (r *serverResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 		},
 		"reverse_dns": schema.StringAttribute{
 			Optional: true,
-			MarkdownDescription: "Requested PTR name for the IPv4 address. The platform handles a request through a support " +
-				"ticket today, so it takes effect later; `reverse_dns_current` shows what is live.",
+			MarkdownDescription: "Requested PTR name for the IPv4 address, a full host name. Our team sets it through a " +
+				"support ticket (the reverse zones are delegated by the IP range holder, so there is no direct API): the request " +
+				"is recorded at once, the record goes live later. Asking again for the same name opens no new ticket. Unset: not managed.",
 			Validators: []validator.String{stringvalidator.LengthBetween(1, 253), noSurroundingSpace()},
 		},
 		"labels": schema.MapAttribute{
@@ -135,7 +139,7 @@ func (r *serverResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 		"status":              schema.StringAttribute{Computed: true, MarkdownDescription: "Service status, e.g. `active` or `suspended`."},
 		"ipv4_address":        schema.StringAttribute{Computed: true, MarkdownDescription: "Public IPv4 address.", PlanModifiers: keep},
 		"ipv6_address":        schema.StringAttribute{Computed: true, MarkdownDescription: "IPv6 address, when `ipv6` is on."},
-		"reverse_dns_current": schema.StringAttribute{Computed: true, MarkdownDescription: "The PTR name live on the IPv4 address."},
+		"reverse_dns_current": schema.StringAttribute{Computed: true, MarkdownDescription: "The PTR name last requested for the IPv4 address (recorded at once; set live by support)."},
 	}
 	billingTimeAttributes(a)
 	resp.Schema = schema.Schema{
@@ -182,10 +186,6 @@ func (r *serverResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 			fmt.Sprintf("This server is billed as %q. Switching between credit and subscription is not supported by the API yet "+
 				"(platform PLAN P9); set billing = %q.", st.Billing.ValueString(), st.Billing.ValueString()))
 	}
-	if !plan.Name.IsUnknown() && plan.Name.ValueString() != st.Name.ValueString() {
-		resp.Diagnostics.AddAttributeError(path.Root("name"), "Renaming a server is not supported yet",
-			"The API cannot rename a service (platform PLAN P7). Keep name = \""+st.Name.ValueString()+"\".")
-	}
 	if !plan.Product.IsUnknown() && plan.Product.ValueString() != st.Product.ValueString() && r.pd != nil {
 		cat, err := r.pd.getCatalog(ctx)
 		if err != nil {
@@ -198,9 +198,9 @@ func (r *serverResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 			return
 		}
 		if !strings.EqualFold(p.ID, st.ProductID.ValueString()) {
-			resp.Diagnostics.AddAttributeError(path.Root("product"), "Plan changes are not supported yet",
-				"Changing a server's plan is not supported by the provider yet: on credit the API refuses plan changes, "+
-					"and on a subscription an upgrade needs a payment. Change the plan in the portal, then set product to match.")
+			if pid := planChangeAllowed(&resp.Diagnostics, "server", true, st.Billing.ValueString(), p.ID); pid != "" {
+				resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("product_id"), pid)...)
+			}
 		}
 	}
 }
@@ -351,7 +351,7 @@ func (r *serverResource) applyDay2(ctx context.Context, diags interface {
 			return
 		}
 	}
-	if !plan.ReverseDNS.IsNull() && (st == nil || plan.ReverseDNS.ValueString() != st.ReverseDNS.ValueString()) {
+	if !plan.ReverseDNS.IsNull() && (st == nil || normalizePTR(plan.ReverseDNS.ValueString()) != normalizePTR(st.ReverseDNS.ValueString())) {
 		if err := r.pd.client.RequestReverseDNS(ctx, id, plan.ReverseDNS.ValueString()); err != nil {
 			add("request reverse DNS of server "+id, err)
 			return
@@ -413,7 +413,7 @@ func (r *serverResource) read(ctx context.Context, diags interface{ AddError(str
 	if m.Product.IsNull() || m.Product.IsUnknown() {
 		m.Product = types.StringValue(strings.ToLower(svc.ProductID))
 	}
-	m.Name = types.StringValue(svc.Label)
+	m.Name = types.StringValue(firstNonEmpty(svc.Name, svc.Label))
 	m.Status = types.StringValue(svc.Status)
 	m.Billing = readBilling(m.Billing, svc, sub)
 	m.Labels = stringMapValue(svc.Labels)
@@ -459,6 +459,11 @@ func (r *serverResource) read(ctx context.Context, diags interface{ AddError(str
 		return
 	}
 	m.IPv4Address, m.CurrentPTR = stringOrNull(nw.Address), stringOrNull(nw.PTR)
+	// reverse_dns follows the recorded request: the same name in another spelling (case, trailing dot) is no
+	// change; a different recorded name (asked in the portal) shows as drift.
+	if !m.ReverseDNS.IsNull() && !m.ReverseDNS.IsUnknown() && nw.PTR != "" && normalizePTR(m.ReverseDNS.ValueString()) != nw.PTR {
+		m.ReverseDNS = types.StringValue(nw.PTR)
+	}
 	login, err := r.pd.client.GetSSHKeys(ctx, id)
 	if err != nil {
 		add("read SSH keys of server "+id, err)
@@ -518,6 +523,16 @@ func (r *serverResource) Update(ctx context.Context, req resource.UpdateRequest,
 	id := st.ID.ValueString()
 	unlock := r.pd.locks.Lock("service:" + id)
 	defer unlock()
+	if !plan.Name.IsUnknown() && plan.Name.ValueString() != st.Name.ValueString() {
+		if renameService(ctx, r.pd, &resp.Diagnostics, "server", "faastic_server", id, plan.Name.ValueString()); resp.Diagnostics.HasError() {
+			return
+		}
+	}
+	if !plan.ProductID.IsUnknown() && !strings.EqualFold(plan.ProductID.ValueString(), st.ProductID.ValueString()) {
+		if changeServicePlan(ctx, r.pd, &resp.Diagnostics, "server", "faastic_server", "vps", id, plan.Product.ValueString()); resp.Diagnostics.HasError() {
+			return
+		}
+	}
 	r.applyDay2(ctx, &resp.Diagnostics, id, &st, &plan)
 	if resp.Diagnostics.HasError() {
 		return
@@ -560,4 +575,9 @@ func (r *serverResource) ImportState(ctx context.Context, req resource.ImportSta
 	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), parts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("power_state"), "running")...)
+}
+
+// normalizePTR is the platform's spelling of a PTR name: lowercase, no trailing dot.
+func normalizePTR(s string) string {
+	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(s)), ".")
 }

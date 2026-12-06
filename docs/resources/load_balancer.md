@@ -57,8 +57,8 @@ output "edge_ipv4" {
 ### Required
 
 - `billing` (String) How the service is paid: `credit` (prepaid credit, billed per hour), `postpaid` (monthly invoice for vetted organizations) or `subscription` (paid per period by invoice). Terraform creates only with `credit` or `postpaid`, the organization's mode; `subscription` is for imported services, which Terraform never destroys (cancel them in the portal). Switching an existing service is not supported yet.
-- `name` (String) Label, at most 63 characters. Renaming is not supported by the API yet (platform PLAN P17).
-- `product` (String) The plan: its slug (e.g. `lb-s1`), id or exact name. Changing to another plan is not supported yet (platform PLAN P13).
+- `name` (String) Display name, at most 63 characters. Renamed in place.
+- `product` (String) The plan: its slug (e.g. `lb-s1`), id or exact name. On `credit` or `postpaid` a change applies in place at once: the hours so far are billed at the old rate, the new rate applies from the next hour, and an upgrade needs 24 hours of the new rate in credit (or room under the post-pay limit). On a `subscription` change the plan in the portal.
 - `project_id` (String) Project UUID. Changing it replaces the load balancer.
 - `zone` (String) Location slug, e.g. `be-ghe-1`. Changing it replaces the load balancer.
 
@@ -68,6 +68,7 @@ output "edge_ipv4" {
 - `algorithm` (String) `round_robin`, `least_connections` or `source_ip`. Unset: not managed.
 - `delete_protection` (Boolean) Blocks cancelling and destroying. Unset: not managed.
 - `labels` (Map of String) Labels (at most 20). Unset: not managed.
+- `private_network_id` (String) Private network (UUID) to place the load balancer on: it joins it before its first boot and can reach targets on their private address. Changing it replaces the load balancer. Unset: none, or the one it has.
 
 ### Read-Only
 
@@ -77,6 +78,7 @@ output "edge_ipv4" {
 - `in_sync` (Boolean) The configuration has reached the appliance.
 - `ipv4_address` (String) Public IPv4 address: point your DNS here.
 - `paid_through` (String) `subscription`: end of the last paid period (RFC 3339).
+- `private_address` (String) Its address on the private network.
 - `product_id` (String) UUID of the plan.
 - `status` (String) Service status, e.g. `active` or `suspended`.
 

@@ -31,6 +31,7 @@ var (
 var s3Kind = billableKind{
 	noun: "S3 storage instance", resourceType: "faastic_s3_storage", productType: "object_storage",
 	serviceTypes: []string{"object_storage"}, example: "s3-250",
+	renamable: true, planChangeable: true,
 }
 
 // NewS3StorageResource returns the faastic_s3_storage resource.
@@ -104,7 +105,9 @@ func (r *s3StorageResource) ModifyPlan(ctx context.Context, req resource.ModifyP
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	billablePlan(ctx, r.pd, &resp.Diagnostics, s3Kind, sb, pb, len(resp.RequiresReplace) > 0)
+	if pid := billablePlan(ctx, r.pd, &resp.Diagnostics, s3Kind, sb, pb, len(resp.RequiresReplace) > 0); pid != "" {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("product_id"), pid)...)
+	}
 }
 
 func (m *s3StorageModel) nullUnknowns() {

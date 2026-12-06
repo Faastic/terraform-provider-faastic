@@ -22,7 +22,7 @@ func init() {
 }
 
 var serviceAttrTypes = map[string]attr.Type{
-	"id": types.StringType, "type": types.StringType, "status": types.StringType, "label": types.StringType,
+	"id": types.StringType, "type": types.StringType, "status": types.StringType, "label": types.StringType, "name": types.StringType,
 	"product_id": types.StringType, "product_name": types.StringType, "project_id": types.StringType,
 	"ending_at": types.StringType, "paid_through": types.StringType, "delete_protection": types.BoolType,
 	"labels": types.MapType{ElemType: types.StringType},
@@ -33,7 +33,8 @@ func serviceAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"type":              schema.StringAttribute{Computed: true, MarkdownDescription: "Service type, e.g. `vps`, `domain`, `hosting`, `database`, `object_storage`, `load_balancer`."},
 		"status":            schema.StringAttribute{Computed: true, MarkdownDescription: "Status, e.g. `pending`, `active`, `suspended`, `terminated`."},
-		"label":             schema.StringAttribute{Computed: true, MarkdownDescription: "What the portal shows: the hostname or domain."},
+		"label":             schema.StringAttribute{Computed: true, MarkdownDescription: "What the portal shows: plan and name."},
+		"name":              schema.StringAttribute{Computed: true, MarkdownDescription: "The service's own name: server name, domain or hosting domain."},
 		"product_id":        schema.StringAttribute{Computed: true, MarkdownDescription: "Product UUID."},
 		"product_name":      schema.StringAttribute{Computed: true, MarkdownDescription: "Product name."},
 		"project_id":        schema.StringAttribute{Computed: true, MarkdownDescription: "Project UUID."},
@@ -47,7 +48,7 @@ func serviceAttributes() map[string]schema.Attribute {
 func serviceValues(s client.Service) map[string]attr.Value {
 	return map[string]attr.Value{
 		"id": types.StringValue(s.ID), "type": types.StringValue(s.Type), "status": types.StringValue(s.Status),
-		"label": stringOrNull(s.Label), "product_id": stringOrNull(s.ProductID), "product_name": stringOrNull(s.ProductName),
+		"label": stringOrNull(s.Label), "name": stringOrNull(firstNonEmpty(s.Name, s.Label)), "product_id": stringOrNull(s.ProductID), "product_name": stringOrNull(s.ProductName),
 		"project_id": stringOrNull(s.Project.ID), "ending_at": stringOrNull(s.EndingAt),
 		"paid_through": stringOrNull(s.PaidThrough), "delete_protection": types.BoolValue(s.Protection.Delete),
 		"labels": stringMapValue(s.Labels),

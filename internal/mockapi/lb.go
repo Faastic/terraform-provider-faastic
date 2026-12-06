@@ -13,11 +13,28 @@ import (
 type lbState struct {
 	algorithm string
 	ipv4      string
-	services  []map[string]any
-	targets   []map[string]any
+	// networkID / privateAddress: ordered on a private network (platform PR #136).
+	networkID      string
+	privateAddress string
+	services       []map[string]any
+	targets        []map[string]any
 }
 
 const acmePort = 8402
+
+func privateNetworkOf(lb *lbState) any {
+	if lb.networkID == "" {
+		return nil
+	}
+	return map[string]any{"id": lb.networkID, "address": lb.privateAddress}
+}
+
+func managedRefused(cur map[string]any) *apiErr {
+	if cur["managedBy"] == nil || cur["managedBy"] == "" {
+		return nil
+	}
+	return errConflictReason("managed_by_kubernetes", "This listener is managed by Kubernetes: change the Service in the cluster")
+}
 
 func (s *Server) lbView(id string) map[string]any {
 	lb := s.lbs[id]
@@ -42,7 +59,7 @@ func (s *Server) lbView(id string) map[string]any {
 	return map[string]any{
 		"serviceId": id, "algorithm": lb.algorithm, "ipv4": lb.ipv4, "configVersion": 2, "appliedVersion": 2,
 		"appliedAt": "2026-12-05T10:00:00.000Z", "applyError": nil, "inSync": true,
-		"services": svcs, "targets": tgts,
+		"services": svcs, "targets": tgts, "privateNetwork": privateNetworkOf(lb),
 		"limits": map[string]any{"maxServices": 5, "maxTargets": 10, "maxCertificates": 4, "maxConnections": 10000},
 		"health": nil,
 	}
@@ -249,6 +266,9 @@ func (s *Server) routeLB(tmpl string, seg []string, body map[string]any) (int, a
 			if cur["id"] != seg[4] {
 				continue
 			}
+			if e := managedRefused(cur); e != nil {
+				return done(0, nil, e)
+			}
 			proto := str(cur, "protocol")
 			if p, ok := body["protocol"].(string); ok {
 				proto = p
@@ -302,6 +322,9 @@ func (s *Server) routeLB(tmpl string, seg []string, body map[string]any) (int, a
 		}
 		for i, cur := range lb.services {
 			if cur["id"] == seg[4] {
+				if e := managedRefused(cur); e != nil {
+					return done(0, nil, e)
+				}
 				lb.services = append(lb.services[:i:i], lb.services[i+1:]...)
 				return done(200, s.lbView(seg[1]), nil)
 			}

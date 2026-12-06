@@ -36,6 +36,7 @@ var (
 var databaseKind = billableKind{
 	noun: "managed database", resourceType: "faastic_database", productType: "database",
 	serviceTypes: []string{"database"}, example: "pg-s1",
+	renamable: true, planChangeable: true,
 }
 
 // NewDatabaseResource returns the faastic_database resource.
@@ -149,7 +150,9 @@ func (r *databaseResource) ModifyPlan(ctx context.Context, req resource.ModifyPl
 	if plan != nil {
 		pb = &plan.billableBase
 	}
-	billablePlan(ctx, r.pd, &resp.Diagnostics, databaseKind, sb, pb, len(resp.RequiresReplace) > 0)
+	if pid := billablePlan(ctx, r.pd, &resp.Diagnostics, databaseKind, sb, pb, len(resp.RequiresReplace) > 0); pid != "" {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("product_id"), pid)...)
+	}
 	if st != nil && plan != nil && !plan.StorageGB.IsUnknown() && !plan.StorageGB.IsNull() && !st.StorageGB.IsNull() &&
 		plan.StorageGB.ValueInt64() < st.StorageGB.ValueInt64() {
 		resp.Diagnostics.AddAttributeError(path.Root("storage_gb"), "Storage cannot shrink",
