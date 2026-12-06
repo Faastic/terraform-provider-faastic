@@ -50,6 +50,18 @@ func billingOf(svc *client.Service, sub *client.Subscription) string {
 	return billingSubscription
 }
 
+// readBilling is the `billing` value to store after a read. Credit and post-pay are the ORGANIZATION's
+// mode, not the service's: the API reports both as "credit". So while the prior value and the API's are
+// both metered, the configured one is kept - otherwise every post-pay service would show a change (and
+// fail "inconsistent result after apply"), and a fallback of the organization to prepaid would too.
+func readBilling(prior types.String, svc *client.Service, sub *client.Subscription) types.String {
+	api := billingOf(svc, sub)
+	if p := prior.ValueString(); api != billingSubscription && (p == billingCredit || p == billingPostpaid) {
+		return types.StringValue(p)
+	}
+	return types.StringValue(api)
+}
+
 func billingAttribute() schema.StringAttribute {
 	return schema.StringAttribute{
 		Required: true,

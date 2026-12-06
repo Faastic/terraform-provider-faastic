@@ -323,7 +323,7 @@ func (r *domainResource) read(ctx context.Context, diags *diag.Diagnostics, m *d
 	m.ID = types.StringValue(strings.ToLower(svc.ID))
 	m.Name = types.StringValue(strings.ToLower(d.Domain))
 	m.ProjectID = types.StringValue(strings.ToLower(svc.Project.ID))
-	m.Billing = types.StringValue(billingOf(svc, sub))
+	m.Billing = readBilling(m.Billing, svc, sub)
 	m.Status = types.StringValue(svc.Status)
 	m.ExpiresAt = stringOrNull(d.ExpiresAt)
 	m.AutoRenew = types.BoolValue(d.AutoRenew)

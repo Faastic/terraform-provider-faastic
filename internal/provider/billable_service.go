@@ -232,7 +232,7 @@ func readBillable(ctx context.Context, pd *providerData, diags *diag.Diagnostics
 	}
 	m.Name = types.StringValue(svc.Label)
 	m.Status = types.StringValue(svc.Status)
-	m.Billing = types.StringValue(billingOf(svc, sub))
+	m.Billing = readBilling(m.Billing, svc, sub)
 	m.Labels = stringMapValue(svc.Labels)
 	m.DeleteProtection = types.BoolValue(svc.Protection.Delete)
 	m.PaidThrough, m.CancelAtPeriodEnd = types.StringNull(), types.BoolNull()

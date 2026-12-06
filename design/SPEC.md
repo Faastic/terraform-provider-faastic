@@ -79,7 +79,7 @@ Every billable resource has:
 
 | Attribute | Type | Notes |
 |---|---|---|
-| `billing` | string, required on create | `credit`, `postpaid` or `subscription`. Create allowed only with `credit` or `postpaid` (the organization's mode; the API refuses the other): Terraform never orders on subscription. On an imported service it reflects reality. Changing it switches billing (credit ↔ subscription, at the end of the paid period), not a replacement. |
+| `billing` | string, required on create | `credit`, `postpaid` or `subscription`. Create allowed only with `credit` or `postpaid` (the organization's mode; the API refuses the other): Terraform never orders on subscription. On an imported service it reflects reality. Credit and post-pay are the organization's mode and the API reports both as `credit`, so a read keeps whichever of the two is configured. Changing it switches billing (credit ↔ subscription, at the end of the paid period), not a replacement. |
 | `period` | string | Only for `subscription` (`monthly`, `quarterly`, `semiannual`, `annual`). Read-only after import. |
 | `paid_through` | string, computed | Subscription: end of the last paid period. |
 | `cancel_at_period_end` | bool, computed | Subscription: a cancellation is scheduled. |
