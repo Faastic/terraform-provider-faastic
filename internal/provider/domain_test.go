@@ -128,9 +128,19 @@ resource "faastic_domain" "d" {
 				ExpectError: regexp.MustCompile(`Owner changes need the portal`),
 			},
 			{
-				// Destroy: auto-renew off, the domain stays.
-				Config: `# forgotten`,
-				Check:  checkCount(m, "PUT domains/:id/autorenew", 1),
+				// Destroy of a subscription domain is refused (it would cancel it) ...
+				Config:      fmt.Sprintf(cfg, `registrant_contact_id = "0b6c1a2e-0000-4000-8000-000000000999"`),
+				Destroy:     true,
+				ExpectError: regexp.MustCompile(`Subscription service cannot be destroyed`),
+			},
+			{
+				// ... a removed block stops managing it without touching it.
+				Config: `
+removed {
+  from = faastic_domain.d
+  lifecycle { destroy = false }
+}`,
+				Check: checkCount(m, "PUT domains/:id/autorenew", 0),
 			},
 		},
 	})

@@ -198,8 +198,9 @@ listeners yet: platform gap P12.)
 | computed | `expires_at`, `status`, `renewal_price` |
 
 Destroy never deletes a domain at the registry: it removes it from state with a warning stating the
-expiry date. A subscription domain gets auto-renew switched off; a credit or post-pay domain keeps
-renewing from credit until it is cancelled in the portal.
+expiry date. A credit or post-pay domain keeps renewing until it is cancelled in the portal. Destroying a
+subscription domain is refused like any subscription service (switching its auto-renew off would cancel it);
+a `removed` block with `lifecycle { destroy = false }` stops managing it.
 
 ### 5.6 Shared hosting (as built in provider PR #8)
 

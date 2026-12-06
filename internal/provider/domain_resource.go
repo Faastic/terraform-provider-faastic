@@ -134,8 +134,9 @@ func (r *domainResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"**Create** registers it (or transfers it in with `auth_code`) on prepaid credit or post-pay, with " +
 			"`accept_terms = true`; the registration price is deducted at once.\n\n" +
 			"**Import** works for every domain of the organization.\n\n" +
-			"**Destroy never deletes a domain at the registry.** It removes it from the state with a warning; a " +
-			"`subscription` domain also gets `auto_renew` switched off, so it expires unless renewed in the portal.",
+			"**Destroy never deletes a domain at the registry.** A `credit` or `postpaid` domain is removed from the " +
+			"state with a warning and keeps renewing until cancelled in the portal. Destroying a `subscription` domain " +
+			"is refused (it would cancel it): stop managing it with a `removed` block (`lifecycle { destroy = false }`).",
 		Attributes: a,
 	}
 }
@@ -149,8 +150,16 @@ func (r *domainResource) Configure(_ context.Context, req resource.ConfigureRequ
 }
 
 func (r *domainResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if req.Plan.Raw.IsNull() {
-		return // destroy only forgets the domain
+	if req.Plan.Raw.IsNull() { // destroy
+		// A subscription domain is never removed by Terraform: switching its auto-renew off would cancel it.
+		// Use a removed block (lifecycle { destroy = false }) to stop managing it. Credit and post-pay domains
+		// are forgotten with a warning (the registry deletes nothing).
+		var st domainModel
+		resp.Diagnostics.Append(req.State.Get(ctx, &st)...)
+		if st.Billing.ValueString() == billingSubscription {
+			refuseSubscriptionDestroy(&resp.Diagnostics, "Domain", st.Name.ValueString(), st.PaidThrough.ValueString(), false)
+		}
+		return
 	}
 	var plan, st domainModel
 	var cfgAutoRenew types.Bool
@@ -401,15 +410,8 @@ func (r *domainResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		expiry = "its expiry date"
 	}
 	if st.Billing.ValueString() == billingSubscription {
-		if st.AutoRenew.ValueBool() {
-			if err := r.pd.client.SetAutoRenew(ctx, st.ID.ValueString(), false); err != nil && !client.IsNotFound(err) {
-				addAPIError(&resp.Diagnostics, "switch off auto-renew of domain "+st.Name.ValueString(), "faastic_domain", err)
-				return
-			}
-		}
-		resp.Diagnostics.AddWarning("Domain kept at the registry",
-			fmt.Sprintf("%s is removed from the Terraform state but stays registered until %s. Auto-renew is off: renew it in the "+
-				"portal to keep it.", st.Name.ValueString(), expiry))
+		// Refused at plan time; never cancel (auto-renew off) a subscription domain from Terraform.
+		refuseSubscriptionDestroy(&resp.Diagnostics, "Domain", st.Name.ValueString(), st.PaidThrough.ValueString(), false)
 		return
 	}
 	// The renewal of a credit or post-pay domain is the platform's (credit design step 5);

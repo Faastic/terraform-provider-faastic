@@ -6,7 +6,7 @@ description: |-
   A domain name.
   Create registers it (or transfers it in with auth_code) on prepaid credit or post-pay, with accept_terms = true; the registration price is deducted at once.
   Import works for every domain of the organization.
-  Destroy never deletes a domain at the registry. It removes it from the state with a warning; a subscription domain also gets auto_renew switched off, so it expires unless renewed in the portal.
+  Destroy never deletes a domain at the registry. A credit or postpaid domain is removed from the state with a warning and keeps renewing until cancelled in the portal. Destroying a subscription domain is refused (it would cancel it): stop managing it with a removed block (lifecycle { destroy = false }).
 ---
 
 # faastic_domain (Resource)
@@ -17,7 +17,7 @@ A domain name.
 
 **Import** works for every domain of the organization.
 
-**Destroy never deletes a domain at the registry.** It removes it from the state with a warning; a `subscription` domain also gets `auto_renew` switched off, so it expires unless renewed in the portal.
+**Destroy never deletes a domain at the registry.** A `credit` or `postpaid` domain is removed from the state with a warning and keeps renewing until cancelled in the portal. Destroying a `subscription` domain is refused (it would cancel it): stop managing it with a `removed` block (`lifecycle { destroy = false }`).
 
 ## Example Usage
 
