@@ -55,7 +55,7 @@ managed, but Terraform never destroys them: cancel them in the portal.
 | `faastic_kubernetes_options` (data) | Cluster plans with their node size, and the Kubernetes versions. |
 | `faastic_kubernetes_cluster` (data) | An existing cluster: endpoint, CA, version and the versions it can be upgraded to. |
 
-Guide: [Import your existing services](guides/import-existing.md).
+Guides: [Import your existing services](guides/import-existing.md), [Credit, post-pay and subscriptions](guides/credit-and-postpay.md), [API token scopes](guides/token-scopes.md), [Kubernetes with the kubernetes and helm providers](guides/kubernetes.md).
 
 ## Requirements
 

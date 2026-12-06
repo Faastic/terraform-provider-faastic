@@ -85,3 +85,24 @@ jobs:
             echo "docs/ differs from what 'make generate' writes. Run 'make generate' and commit the result."
             exit 1
           fi
+
+  contract:
+    name: Contract (test stack OpenAPI)
+    # Every route the provider calls must be in the test stack's
+    # /v1/openapi.json (internal/client/routes.go). Runs only when the
+    # repository has the FAASTIC_ENDPOINT secret (the test stack's URL); forks
+    # and repositories without it skip the test. Only openapi.json is read.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FAASTIC_CONTRACT_ENDPOINT: ${{ secrets.FAASTIC_ENDPOINT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+      # Skips (passes) when FAASTIC_CONTRACT_ENDPOINT is empty.
+      - run: go test -count=1 -run '^TestContract$' -v ./internal/client/
