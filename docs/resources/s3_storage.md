@@ -64,8 +64,8 @@ output "s3_endpoint" {
 ### Required
 
 - `billing` (String) How the service is paid: `credit` (prepaid credit, billed per hour), `postpaid` (monthly invoice for vetted organizations) or `subscription` (paid per period by invoice). Terraform creates only with `credit` or `postpaid`, the organization's mode; `subscription` is for imported services, which Terraform never destroys (cancel them in the portal). Switching an existing service is not supported yet.
-- `name` (String) Label, at most 63 characters. Renaming is not supported by the API yet (platform PLAN P17).
-- `product` (String) The plan: its slug (e.g. `s3-250`), id or exact name. Changing to another plan is not supported yet (platform PLAN P13).
+- `name` (String) Display name, at most 63 characters. Renamed in place.
+- `product` (String) The plan: its slug (e.g. `s3-250`), id or exact name. On `credit` or `postpaid` a change applies in place at once: the hours so far are billed at the old rate, the new rate applies from the next hour, and an upgrade needs 24 hours of the new rate in credit (or room under the post-pay limit). On a `subscription` change the plan in the portal.
 - `project_id` (String) Project UUID. Changing it replaces the S3 storage instance.
 - `zone` (String) Location slug, e.g. `be-ghe-1`. Changing it replaces the S3 storage instance.
 

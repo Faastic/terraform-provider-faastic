@@ -105,8 +105,11 @@ type Service struct {
 	ProductSlug string `json:"productSlug"` // platform PR #131
 	// BillingMode: credit | postpaid | manual | auto (invoices); "" on an
 	// API before platform PR #131.
-	BillingMode string            `json:"billingMode"`
+	BillingMode string `json:"billingMode"`
+	// Label is "Plan · name" for display; Name is the service's own name
+	// (platform PR #136), "" on an older API.
 	Label       string            `json:"label"`
+	Name        string            `json:"name"`
 	ProductName string            `json:"productName"`
 	EndingAt    string            `json:"endingAt"`
 	Project     ServiceProject    `json:"project"`
@@ -120,6 +123,37 @@ type Service struct {
 func (c *Client) ListServices(ctx context.Context) ([]Service, error) {
 	var out []Service
 	return out, c.Do(ctx, http.MethodGet, c.orgPath("services"), nil, nil, &out)
+}
+
+// RenameService sets a service's display name (platform PR #136). Domains
+// and hosting are named by their domain: 409 name_is_domain.
+func (c *Client) RenameService(ctx context.Context, id, name string) error {
+	return c.Do(ctx, http.MethodPut, c.orgPath("services", id, "name"), nil, map[string]string{"name": name}, nil)
+}
+
+// PlanChange is the answer of POST /subscriptions/{id}/change-plan.
+type PlanChange struct {
+	Kind         string `json:"kind"`
+	EffectiveAt  string `json:"effectiveAt"`
+	MonthlyCents int64  `json:"monthlyCents"`
+	CheckoutURL  string `json:"checkoutUrl"`
+}
+
+// ChangePlan moves a subscription to another plan. On credit or post-pay
+// (platform PR #136) it applies at once, without an invoice; an upgrade
+// needs 24 hours of the new rate (402 insufficient_credit / limit_reached).
+func (c *Client) ChangePlan(ctx context.Context, subscriptionID, productID, productSlug string) (*PlanChange, error) {
+	body := map[string]string{}
+	if productSlug != "" {
+		body["productSlug"] = productSlug
+	} else {
+		body["productId"] = productID
+	}
+	var out PlanChange
+	if err := c.Do(ctx, http.MethodPost, c.orgPath("subscriptions", subscriptionID, "change-plan"), nil, body, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 func (c *Client) GetService(ctx context.Context, id string) (*Service, error) {

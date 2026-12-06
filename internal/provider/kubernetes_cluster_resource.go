@@ -231,7 +231,9 @@ func (r *k8sClusterResource) ModifyPlan(ctx context.Context, req resource.Modify
 	if plan != nil {
 		pb = &plan.billableBase
 	}
-	billablePlan(ctx, r.pd, &resp.Diagnostics, k8sKind, sb, pb, len(resp.RequiresReplace) > 0)
+	if pid := billablePlan(ctx, r.pd, &resp.Diagnostics, k8sKind, sb, pb, len(resp.RequiresReplace) > 0); pid != "" {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("product_id"), pid)...)
+	}
 	// The API endpoint follows the hostname.
 	if st != nil && plan != nil && !plan.Hostname.Equal(st.Hostname) {
 		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("endpoint"), types.StringUnknown())...)
@@ -646,7 +648,7 @@ func (r *k8sClusterResource) read(ctx context.Context, diags *diag.Diagnostics, 
 		addAPIError(diags, "read cluster "+id, rt, err)
 		return
 	}
-	m.Name = types.StringValue(firstNonEmpty(c.Name, svc.Label))
+	m.Name = types.StringValue(firstNonEmpty(c.Name, svc.Name, svc.Label))
 	m.Version, m.NodeCount, m.State = types.StringValue(c.Version), types.Int64Value(c.NodeCount), types.StringValue(c.State)
 	m.Hostname = stringOrNull(c.Hostname)
 	m.NetworkID = types.StringNull()

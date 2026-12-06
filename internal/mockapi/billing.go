@@ -241,7 +241,11 @@ func (s *Server) routeBilling(tmpl string, seg []string, body map[string]any) (i
 		case "database", "object_storage":
 			s.newDataInstance(str(sv, "id"), product, body)
 		case "load_balancer":
-			s.lbs[str(sv, "id")] = &lbState{algorithm: "round_robin", ipv4: fmt.Sprintf("203.0.113.%d", 20+len(s.lbs))}
+			lb := &lbState{algorithm: "round_robin", ipv4: fmt.Sprintf("203.0.113.%d", 20+len(s.lbs))}
+			if n := str(body, "networkId"); n != "" {
+				lb.networkID, lb.privateAddress = n, fmt.Sprintf("10.20.0.%d", 50+len(s.lbs))
+			}
+			s.lbs[str(sv, "id")] = lb
 		}
 		return done(201, map[string]any{"service": map[string]any{"id": sv["id"], "type": sv["type"], "status": "pending"}, "invoice": nil, "checkoutUrl": nil,
 			"credit": map[string]any{"chargedMicros": 0, "balanceMicros": s.billing.balanceMicros}}, nil)
@@ -402,11 +406,87 @@ func (s *Server) routeBilling(tmpl string, seg []string, body map[string]any) (i
 		}
 		return done(200, map[string]any{"address": vm.ip, "prefix": 24, "gateway": "198.51.100.1", "ptr": ptr}, nil)
 	case "POST services/:id/rdns":
-		if _, e := vmOr404(); e != nil {
+		vm, e := vmOr404()
+		if e != nil {
 			return done(0, nil, e)
 		}
-		// A ticket for ops; the PTR changes later, not now.
-		return done(201, map[string]any{"ticketId": newID()}, nil)
+		if vm.ip == "" {
+			return done(0, nil, errConflictReason("no_static_ip", "This server has no static IPv4 address to set reverse DNS for"))
+		}
+		// Like platform PR #136: normalized, recorded at once (GET …/network → ptr), a ticket for the team.
+		ptr := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(str(body, "ptr"))), ".")
+		if !strings.Contains(ptr, ".") || strings.ContainsAny(ptr, " _/") {
+			return done(0, nil, errInvalid("Reverse DNS must be a full host name, like mail.example.com"))
+		}
+		if vm.ptr == ptr {
+			return done(200, map[string]any{"ticketId": nil, "ptr": ptr, "status": "requested", "unchanged": true}, nil)
+		}
+		vm.ptr = ptr
+		s.Requests["rdns ticket"]++
+		return done(201, map[string]any{"ticketId": newID(), "ptr": ptr, "status": "requested", "unchanged": false}, nil)
+	case "PUT services/:id/name":
+		sv, e := svcOr404()
+		if e != nil {
+			return done(0, nil, e)
+		}
+		if t := str(sv, "type"); t == "domain" || t == "shared_hosting" {
+			return done(0, nil, errConflictReason("name_is_domain", "A domain or hosting account is named by its domain and can't be renamed"))
+		}
+		name := strings.TrimSpace(str(body, "name"))
+		if name == "" || len(name) > 100 {
+			return done(0, nil, errInvalid("A name is 1-100 characters, without control characters"))
+		}
+		sv["label"] = name
+		return done(200, map[string]any{"name": name}, nil)
+	case "POST subscriptions/:id/change-plan":
+		var sb map[string]any
+		for _, x := range s.billing.subs {
+			if x["id"] == seg[1] {
+				sb = x
+			}
+		}
+		if sb == nil {
+			return done(0, nil, errNotFound("Subscription not found"))
+		}
+		sv := s.service(str(sb, "serviceId"))
+		var product map[string]any
+		for _, p := range catalog()["products"].([]any) {
+			if pm := p.(map[string]any); (str(body, "productId") != "" && pm["id"] == str(body, "productId")) ||
+				(str(body, "productSlug") != "" && pm["slug"] == str(body, "productSlug")) {
+				product = pm
+			}
+		}
+		if sv == nil || product == nil || str(product, "type") != str(sv, "type") {
+			return done(0, nil, errNotFound("Product not found"))
+		}
+		if sb["billingMode"] != "credit" {
+			// The invoice path: a checkout for the prorated delta. Terraform must never get here.
+			s.Requests["change-plan via invoice"]++
+			return done(200, map[string]any{"kind": "upgrade", "prorationCents": 500, "checkoutUrl": "https://pay.example/x"}, nil)
+		}
+		monthlyOf := func(id any) int64 {
+			for _, p := range catalog()["products"].([]any) {
+				if pm := p.(map[string]any); pm["id"] == id {
+					return int64(pm["prices"].([]any)[0].(map[string]any)["amountCents"].(int))
+				}
+			}
+			return 0
+		}
+		newMonthly, oldMonthly := monthlyOf(product["id"]), monthlyOf(sv["productId"])
+		kind := "downgrade"
+		if newMonthly > oldMonthly {
+			kind = "upgrade"
+			pay := "credit"
+			if s.billing.postpaid {
+				pay = "postpaid"
+			}
+			if e := s.charge(pay, newMonthly, 0); e != nil {
+				return done(0, nil, e)
+			}
+		}
+		sv["productId"], sv["productName"] = product["id"], product["name"]
+		return done(200, map[string]any{"kind": kind, "prorationCents": 0, "effectiveAt": "2026-12-06T12:00:00.000Z",
+			"prorationInvoiceId": nil, "checkoutUrl": nil, "monthlyCents": newMonthly}, nil)
 	case "GET services/:id/ssh-keys":
 		vm, e := vmOr404()
 		if e != nil {

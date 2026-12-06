@@ -82,7 +82,9 @@ func (r *hostingResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 		pb = &plan.billableBase
 	}
 	if !resp.Diagnostics.HasError() {
-		billablePlan(ctx, r.pd, &resp.Diagnostics, hostingKind, sb, pb, len(resp.RequiresReplace) > 0)
+		if pid := billablePlan(ctx, r.pd, &resp.Diagnostics, hostingKind, sb, pb, len(resp.RequiresReplace) > 0); pid != "" {
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("product_id"), pid)...)
+		}
 	}
 }
 
@@ -166,7 +168,7 @@ func (r *hostingResource) read(ctx context.Context, diags *diagnostics, m *hosti
 	if ov.Domain != "" {
 		m.Domain = types.StringValue(ov.Domain)
 	} else if m.Domain.IsNull() || m.Domain.IsUnknown() {
-		m.Domain = types.StringValue(svc.Label)
+		m.Domain = types.StringValue(firstNonEmpty(svc.Name, svc.Label))
 	}
 }
 

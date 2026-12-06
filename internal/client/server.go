@@ -77,8 +77,10 @@ func (c *Client) GetServerNetwork(ctx context.Context, id string) (*ServerNetwor
 	return &out, nil
 }
 
-// RequestReverseDNS asks for a PTR record; the platform opens a support
-// ticket for it today (no direct API).
+// RequestReverseDNS asks for a PTR record. The platform records it at once
+// (GET …/network shows it as ptr) and its team sets it through a support
+// ticket: the reverse zones are delegated by the IP range holder, so there is
+// no direct API (platform PR #136). The same name again is a no-op (200).
 func (c *Client) RequestReverseDNS(ctx context.Context, id, ptr string) error {
 	return c.Do(ctx, http.MethodPost, c.orgPath("services", id, "rdns"), nil, map[string]string{"ptr": ptr}, nil)
 }

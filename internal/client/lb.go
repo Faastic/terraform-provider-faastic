@@ -68,6 +68,14 @@ type LoadBalancer struct {
 	Services   []LBService `json:"services"`
 	Targets    []LBTarget  `json:"targets"`
 	Limits     LBLimits    `json:"limits"`
+	// PrivateNetwork is the network it was ordered on (platform PR #136).
+	PrivateNetwork *LBPrivateNetwork `json:"privateNetwork"`
+}
+
+// LBPrivateNetwork is a load balancer's private network and its address there.
+type LBPrivateNetwork struct {
+	ID      string `json:"id"`
+	Address string `json:"address"`
 }
 
 // LoadBalancerSummary is one entry of GET /load-balancers.

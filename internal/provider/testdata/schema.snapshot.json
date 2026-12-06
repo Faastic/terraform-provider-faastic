@@ -745,6 +745,10 @@
           "computed": true,
           "type": "map(string)"
         },
+        "name": {
+          "computed": true,
+          "type": "string"
+        },
         "paid_through": {
           "computed": true,
           "type": "string"
@@ -802,6 +806,10 @@
             "labels": {
               "computed": true,
               "type": "map(string)"
+            },
+            "name": {
+              "computed": true,
+              "type": "string"
             },
             "paid_through": {
               "computed": true,
@@ -2098,6 +2106,15 @@
         },
         "paid_through": {
           "computed": true,
+          "type": "string"
+        },
+        "private_address": {
+          "computed": true,
+          "type": "string"
+        },
+        "private_network_id": {
+          "computed": true,
+          "optional": true,
           "type": "string"
         },
         "product": {
