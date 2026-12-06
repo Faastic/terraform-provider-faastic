@@ -415,7 +415,7 @@ func (r *serverResource) read(ctx context.Context, diags interface{ AddError(str
 	}
 	m.Name = types.StringValue(svc.Label)
 	m.Status = types.StringValue(svc.Status)
-	m.Billing = types.StringValue(billingOf(svc, sub))
+	m.Billing = readBilling(m.Billing, svc, sub)
 	m.Labels = stringMapValue(svc.Labels)
 	m.DeleteProtection = types.BoolValue(svc.Protection.Delete)
 	m.RebuildProtection = types.BoolValue(svc.Protection.Rebuild)

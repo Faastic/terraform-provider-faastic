@@ -180,7 +180,12 @@ func (s *Server) newService(typ, label, projectID, productID, productName, payWi
 		sv["project"] = map[string]any{"id": projectID, "slug": p["slug"], "name": p["name"]}
 	}
 	s.services = append(s.services, sv)
-	s.billing.subs = append(s.billing.subs, sub(id, payWith))
+	// Like the platform: post-pay is the organization's mode; its services' subscriptions are "credit".
+	mode := payWith
+	if mode == "postpaid" {
+		mode = "credit"
+	}
+	s.billing.subs = append(s.billing.subs, sub(id, mode))
 	s.billing.pendingPolls[id] = 1
 	return sv
 }
